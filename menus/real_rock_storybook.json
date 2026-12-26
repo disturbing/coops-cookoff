@@ -3,13 +3,13 @@
   "world": "default:painted/peaks",
   "swap": {
     "materials": {
-      "cliff": "default:realistic/grey_cliff",
-      "cliff_mossy": "default:realistic/mossy_cliff",
+      "cliff": "storybook/green_rock",
+      "cliff_mossy": "storybook/green_rock",
       "cliff_dry": "default:realistic/grey_cliff",
       "pebbles": "default:realistic/pebbles",
       "sand": "default:realistic/sand",
       "snow": "default:realistic/snow",
-      "dirt_road": "default:realistic/gravel_track"
+      "dirt_road": "storybook/track"
     }
   }
 }

@@ -1,4 +1,4 @@
-; Wet asphalt at night. The puddles have the colours of signs that aren't there: two colours lie over them in soft bands.
+; Wet asphalt at night. A little of the colour of signs that aren't there lies on the puddles, in thin streaks.
 sliders water=120 grit=130 neon=170 cracks=60 paint=0
 colours tar=0b0c10 stone=3c3f47 puddle=06070c first=ff1f8f second=12d8ff paint=c9c7b8
 half = flat 0.5
@@ -28,11 +28,11 @@ t1 = lean half si by=0.9
 t2 = lean t1 fine by=0.5
 tone = lean t2 hol by=-0.6
 ; the signs: long soft streaks, broken by a little wind on the water
-wave = grain layers=3 x=14 y=60 salt=6 keep=0.6
-s1 = grain layers=3 warp=wave x=5 y=1 salt=17 keep=0.45 bend=0.03
-s2 = grain layers=3 warp=wave x=4 y=1 salt=8 keep=0.45 bend=0.03
-a1 = rise s1 from=0.44 to=0.66
-a2 = rise s2 from=0.48 to=0.68
+wave = grain layers=3 x=22 y=90 salt=6 keep=0.6
+s1 = grain layers=3 warp=wave x=11 y=2 salt=17 keep=0.45 bend=0.03
+s2 = grain layers=3 warp=wave x=10 y=2 salt=8 keep=0.45 bend=0.03
+a1 = rise s1 from=0.52 to=0.85
+a2 = rise s2 from=0.52 to=0.85
 n = flat @neon(0.0,1.0)
 b1 = times a1 n
 b2 = times a2 n

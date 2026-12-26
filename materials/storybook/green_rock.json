@@ -1,0 +1,20 @@
+{
+  "like": "default:realistic/mossy_cliff",
+  "seed": 21,
+  "set": {
+    "moss": 150,
+    "stain": 60,
+    "lichen": 20
+  },
+  "colours": [
+    "5d5a66",
+    "a7a0a8",
+    "6d6470",
+    "beb6ba",
+    "544f58",
+    "9a7658",
+    "c2bcae",
+    "579236",
+    "7dbb4a"
+  ]
+}

@@ -1,6 +1,6 @@
 # Coop's cook-off
 
-Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has four sci-fi materials, and two menus that mix them with the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in here.
+Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has six materials, and two menus that mix them with the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in here.
 
 **The engine isn't public yet. So you can read these recipes now, but you can't run them yet.** The commands below are those of the engine.
 
@@ -13,20 +13,24 @@ A menu takes a world from any pack and swaps what lies on its grounds.
 | | Begins with | Swaps |
 | --- | --- | --- |
 | [Mining world](menus/mining_world.json) | The realistic red rocks | Cliffs, red soil, roads and yards, all sci-fi |
-| [Real rock storybook](menus/real_rock_storybook.json) | The painted peaks | Cliffs, pebbles, sand, snow and tracks, all realistic. Trees and meadows stay painted |
+| [Real rock storybook](menus/real_rock_storybook.json) | The painted peaks | Cliffs, pebbles, sand, snow and tracks, all realistic. The rock has moss in the greens of the meadow. Trees and meadows stay painted |
 
-## Four materials
+## Six materials
 
 ![Glowing cracks, hull panels, neon asphalt and plated rock, each from above, on a ball and as a wide ground](pictures/readme/scifi.jpg)
 
 | | |
 | --- | --- |
-| [Plated rock](materials/scifi/plated_rock.json) | Broken rock with steel plates bolted on |
+| [Plated rock](materials/scifi/plated_rock.json) | Red rock with a few large steel boxes bolted on: a painted frame, ribs and rust |
 | [Glowing cracks](materials/scifi/glowing_cracks.json) | A dark crust with melt in its cracks. The colour is bright, but it gives no light, so it goes dark at night. |
 | [Hull panels](materials/scifi/hull_panels.json) | Painted plates with seams, bolts, worn edges and lamps, which give no light either |
-| [Neon asphalt](materials/scifi/neon_asphalt.json) | Wet asphalt. The neon in its puddles is painted, not a mirror of real signs. |
+| [Neon asphalt](materials/scifi/neon_asphalt.json) | Dark asphalt with a few puddles. The neon in them is painted, not a mirror of real signs. |
+| [Green rock](materials/storybook/green_rock.json) | Real rock with bright moss, so that it fits painted grass |
+| [Track](materials/storybook/track.json) | Warm gravel for a storybook road |
 
-Each has a [family](families/) behind it, which is the recipe for its kind. The first lines name the numbers and colours that you can change.
+![Green rock and track, each from above, on a ball and as a wide ground](pictures/readme/storybook.jpg)
+
+The first four have a [family](families/) here, which is the recipe for its kind. The other two change numbers and colours of the default recipes. The first lines of a family name the numbers and colours that you can change.
 
 ## Try it
 
