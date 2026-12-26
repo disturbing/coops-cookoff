@@ -1,0 +1,15 @@
+{
+  "about": "A storybook island on real rock: trees and meadows stay painted, and cliffs, sand, snow and tracks are realistic",
+  "world": "default:painted/peaks",
+  "swap": {
+    "materials": {
+      "cliff": "default:realistic/grey_cliff",
+      "cliff_mossy": "default:realistic/mossy_cliff",
+      "cliff_dry": "default:realistic/grey_cliff",
+      "pebbles": "default:realistic/pebbles",
+      "sand": "default:realistic/sand",
+      "snow": "default:realistic/snow",
+      "dirt_road": "default:realistic/gravel_track"
+    }
+  }
+}

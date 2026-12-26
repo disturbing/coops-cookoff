@@ -1,0 +1,77 @@
+; Broken rock with steel plates bolted over it.
+sliders plates=150 rust=70 rough=120 vary=130 dust=60
+colours dark_rock=2b2a33 rock=6d6a78 dark_steel=3a434c steel=7f8b95 rust=8a4a22 seam=0d0e12 dust=9a8f86
+half = flat 0.5
+warp = grain layers=5 x=4 y=4 salt=1 keep=0.55
+fine = grain layers=4 x=50 y=50 salt=2 keep=0.8
+dusty = grain layers=2 x=260 y=260 salt=3 keep=0.9
+low = grain layers=4 x=2 y=2 salt=4 keep=0.55
+ai = cells id warp=warp x=5 y=6 salt=11 jitter=0.95 bend=0.035
+ax = cells across warp=warp x=5 y=6 salt=11 jitter=0.95 bend=0.035
+ay = cells down warp=warp x=5 y=6 salt=11 jitter=0.95 bend=0.035
+ap = slope ax ay ai tilt=15000 salt=12
+bi = cells id warp=warp x=13 y=17 salt=13 jitter=0.95 bend=0.012
+bx = cells across warp=warp x=13 y=17 salt=13 jitter=0.95 bend=0.012
+by = cells down warp=warp x=13 y=17 salt=13 jitter=0.95 bend=0.012
+bp = slope bx by bi tilt=14000 salt=14
+rag = ragged layers=6 warp=warp x=7 y=9 salt=17 bend=0.02 keep=0.6
+h0 = flat 0.36
+h1 = lean h0 warp by=0.18
+h2 = lean h1 ap by=@rough(0.10,0.38)
+h3 = lean h2 bp by=@rough(0.06,0.24)
+h4 = lean h3 rag by=@rough(0.05,0.22) mid=0.3
+stone = lean h4 fine by=0.04
+; the plates: some blocks of a wall stand out as steel
+pe = split edge x=5 y=6 salt=21 jitter=0.55 shift=0.45 corner=22
+pi = split id x=5 y=6 salt=21 jitter=0.55 shift=0.45 corner=22
+px = split across x=5 y=6 salt=21 jitter=0.55 shift=0.45 corner=22
+py = split down x=5 y=6 salt=21 jitter=0.55 shift=0.45 corner=22
+pick = rise pi from=@plates(0.97,0.12) to=@plates(0.98,0.13)
+rim = rise pe from=2600 to=3900
+plate = times rim pick
+lie = slope px py pi tilt=2200 salt=22
+near = cells near x=44 y=44 salt=23 jitter=0
+dot = rise near from=11000 to=17000
+head = turn dot
+b1 = rise pe from=5600 to=6200
+b2 = rise pe from=8900 to=9500
+b3 = turn b2
+b4 = times b1 b3
+b5 = times b4 pick
+bolt = times head b5
+; a raised frame around the plate
+f1 = rise pe from=10500 to=11500
+f2 = turn f1
+frame = times f2 plate
+p0 = flat 0.70
+p1 = lean p0 lie by=0.35
+p2 = lean p1 pi by=0.10
+p3 = lean p2 frame by=0.07 mid=0
+p4 = lean p3 bolt by=0.07 mid=0
+p5 = lean p4 dusty by=0.01
+steel = times p5 plate
+height = max stone steel
+hol = hollow mid gain=2.5
+wide = hollow wide gain=1.5
+t1 = lean half ai by=@vary(0.0,0.55)
+t2 = lean t1 bi by=@vary(0.0,0.35)
+t3 = lean t2 fine by=0.6
+t4 = lean t3 hol by=-0.8
+tone = lean t4 dusty by=0.3
+u1 = lean half pi by=0.6
+u2 = lean u1 low by=0.6
+u3 = lean u2 fine by=0.35
+metal = lean u3 frame by=0.25 mid=0
+r1 = lean wide low by=1.0
+r2 = lean r1 fine by=0.9
+r3 = rise r2 from=@rust(1.0,0.40) to=@rust(1.0,0.75)
+rusty = times r3 plate
+up = turn hol
+d1 = lean up low by=0.8
+d2 = lean d1 fine by=0.4
+dusted = rise d2 from=@dust(1.0,0.5) to=@dust(1.0,0.95)
+layer - tone $dark_rock $rock rough=0.95,0.85 metal=0 shade=half,0
+layer dusted tone $dust $dust rough=0.97,0.95 metal=0 shade=half,0
+layer plate metal $dark_steel $steel rough=0.55,0.32 metal=0.9 shade=half,0
+layer rusty fine $rust $dark_steel rough=0.9,0.8 metal=0.1 shade=half,0
+end height deep=16000 wide=3000 sky=1.0

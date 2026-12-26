@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "name": "cookoff",
+  "license": "MIT",
+  "uses": {"default": "github:disturbing/omnigei-default-recipes@2b7eaebc3b520d923ea61b11e1885932140dc68f"}
+}

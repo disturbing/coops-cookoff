@@ -1,0 +1,13 @@
+{
+  "about": "A mining world: the red mesas with steel bolted on, melt in the cracks of the ground, and wet asphalt for roads",
+  "world": "default:realistic/red_rocks",
+  "swap": {
+    "materials": {
+      "cliff": "scifi/plated_rock",
+      "cliff_dry": "scifi/plated_rock",
+      "red_soil": "scifi/glowing_cracks",
+      "dirt_road": "scifi/neon_asphalt",
+      "cobbles": "scifi/hull_panels"
+    }
+  }
+}

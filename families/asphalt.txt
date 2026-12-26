@@ -1,0 +1,46 @@
+; Wet asphalt at night. The puddles have the colours of signs that aren't there: two colours lie over them in soft bands.
+sliders water=120 grit=130 neon=170 cracks=60 paint=0
+colours tar=0b0c10 stone=3c3f47 puddle=06070c first=ff1f8f second=12d8ff paint=c9c7b8
+half = flat 0.5
+low = grain layers=5 x=3 y=3 salt=1 keep=0.55
+mid = grain layers=4 x=8 y=8 salt=2 keep=0.6
+fine = grain layers=3 x=90 y=90 salt=3 keep=0.8
+st = pebbles tall x=70 y=70 salt=4 many=@grit(20,110) size=0.8 thin=0.85
+si = pebbles id x=70 y=70 salt=4 many=@grit(20,110) size=0.8 thin=0.85
+ce = cells edge warp=mid x=3 y=3 salt=5 jitter=0.95 bend=0.06
+c1 = rise ce from=0.0 to=0.018
+c2 = turn c1
+some = flat @cracks(0.0,1.0)
+c3 = rise mid from=0.35 to=0.6
+c4 = times c2 c3
+crack = times c4 some
+h1 = lean half low by=0.55
+h2 = lean h1 mid by=0.15
+h3 = lean h2 st by=0.10
+h4 = lean h3 fine by=0.03
+ground = lean h4 crack by=-0.2 mid=0
+level = flat @water(0.30,0.68)
+height = max ground level
+pool = over level ground soft=0.012 off=0.0
+damp = over level ground soft=0.25 off=-0.16
+hol = hollow near gain=3
+t1 = lean half si by=0.9
+t2 = lean t1 fine by=0.5
+tone = lean t2 hol by=-0.6
+; the signs: long soft streaks, broken by a little wind on the water
+wave = grain layers=3 x=14 y=60 salt=6 keep=0.6
+s1 = grain layers=3 warp=wave x=5 y=1 salt=17 keep=0.45 bend=0.03
+s2 = grain layers=3 warp=wave x=4 y=1 salt=8 keep=0.45 bend=0.03
+a1 = rise s1 from=0.44 to=0.66
+a2 = rise s2 from=0.48 to=0.68
+n = flat @neon(0.0,1.0)
+b1 = times a1 n
+b2 = times a2 n
+first = times b1 pool
+second = times b2 pool
+layer - tone $tar $stone rough=0.88,0.72 metal=0 shade=half,0
+layer damp tone $tar $stone rough=0.35,0.22 metal=0 shade=half,0
+layer pool half $puddle $puddle rough=0.03,0.03 metal=0 shade=half,0
+layer first s1 $puddle $first rough=0.03,0.03 metal=0 shade=half,0
+layer second s2 $puddle $second rough=0.03,0.03 metal=0 shade=half,0
+end height deep=1200 wide=3000 sky=0.9

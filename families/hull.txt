@@ -1,0 +1,87 @@
+; Hull plates in two sizes, with seams, bolts, worn paint, lamps and a few plates of another colour.
+sliders columns=70 rows=90 uneven=120 parts=140 bolts=200 odd=70 lamps=60 wear=80 vary=120
+colours seam=0b0e13 dark_paint=343d47 paint=5d6b78 odd_paint=c23a08 bare=aab1b6 grime=15181c lamp=46e0ff
+half = flat 0.5
+low = grain layers=5 x=3 y=3 salt=1 keep=0.6
+fine = grain layers=3 x=60 y=60 salt=2 keep=0.75
+dust = grain layers=2 x=240 y=240 salt=3 keep=0.9
+run = grain layers=4 x=34 y=2 salt=4 keep=0.6
+ae = split edge x=@columns(2,6) y=@rows(2,8) salt=5 jitter=@uneven(0.0,0.7) shift=0.37 corner=16
+ai = split id x=@columns(2,6) y=@rows(2,8) salt=5 jitter=@uneven(0.0,0.7) shift=0.37 corner=16
+ax = split across x=@columns(2,6) y=@rows(2,8) salt=5 jitter=@uneven(0.0,0.7) shift=0.37 corner=16
+ay = split down x=@columns(2,6) y=@rows(2,8) salt=5 jitter=@uneven(0.0,0.7) shift=0.37 corner=16
+be = split edge x=@columns(6,16) y=@rows(5,18) salt=6 jitter=0.6 shift=0.5 corner=6
+bi = split id x=@columns(6,16) y=@rows(5,18) salt=6 jitter=0.6 shift=0.5 corner=6
+; large seams, and small ones within some of the plates
+s1 = rise ae from=900 to=1900
+gap = turn s1
+bevel = rise ae from=1900 to=4200
+few = rise ai from=@parts(0.98,0.30) to=@parts(0.99,0.31)
+s2 = rise be from=700 to=1700
+g2 = turn s2
+inner = rise ae from=6500 to=7500
+g3 = times g2 few
+small = times g3 inner
+; bolts along the edges
+near = cells near x=40 y=40 salt=7 jitter=0
+dot = rise near from=9000 to=15000
+head = turn dot
+b1 = rise ae from=3600 to=4200
+b2 = rise ae from=6800 to=7400
+b3 = turn b2
+row = times b1 b3
+many = flat @bolts(0.0,1.0)
+b4 = times row many
+bolt = times head b4
+; a lamp in the middle of some plates
+turned = bands ai ai lines=7 saw=1
+lit = rise turned from=@lamps(0.99,0.45) to=@lamps(1.0,0.46)
+l1 = rise ay from=0.46 to=0.475
+l2 = rise ay from=0.525 to=0.54
+l3 = turn l2
+l4 = times l1 l3
+l5 = rise ax from=0.2 to=0.215
+l6 = rise ax from=0.785 to=0.80
+l7 = turn l6
+l8 = times l5 l7
+l9 = times l4 l8
+lamp = times l9 lit
+r1 = lean half ai by=0.20
+r2 = lean r1 bi by=0.10
+r3 = lean r2 bevel by=0.22
+r4 = lean r3 gap by=-0.55 mid=0
+r5 = lean r4 small by=-0.28 mid=0
+r6 = lean r5 bolt by=0.16 mid=0
+r7 = lean r6 lamp by=-0.10 mid=0
+height = lean r7 dust by=0.012
+hol = hollow mid gain=2
+wide = hollow wide gain=1.5
+t1 = lean half ai by=@vary(0.0,0.8)
+t2 = lean t1 bi by=@vary(0.0,0.35)
+t3 = lean t2 low by=0.5
+t4 = lean t3 dust by=0.12
+tone = lean t4 run by=0.3
+odd = rise turned from=@odd(0.99,0.20) to=@odd(1.0,0.21)
+od = turn odd
+os = turn few
+o1 = times od os
+some = flat @odd(0.0,1.0)
+other = times o1 some
+; the paint goes first at the edges
+e1 = rise ae from=1500 to=9000
+e2 = turn e1
+w1 = lean e2 fine by=1.1
+w2 = lean w1 low by=0.8
+worn = rise w2 from=@wear(1.0,0.72) to=@wear(1.0,0.86)
+g4 = lean wide run by=0.7
+g5 = lean g4 fine by=0.4
+grime = rise g5 from=0.58 to=1.0
+layer - tone $dark_paint $paint rough=0.62,0.45 metal=0.35 shade=half,0
+layer other tone $odd_paint $odd_paint rough=0.8,0.7 metal=0 shade=half,0
+layer worn dust $bare $bare rough=0.45,0.3 metal=1.0 shade=half,0
+layer grime low $grime $grime rough=0.9,0.8 metal=0 shade=half,0
+layer bolt dust $bare $dark_paint rough=0.4,0.35 metal=0.9 shade=half,0
+layer small half $seam $seam rough=0.9,0.9 metal=0 shade=half,0
+layer gap half $seam $seam rough=0.9,0.9 metal=0 shade=half,0
+layer lamp half $lamp $lamp rough=0.2,0.2 metal=0 shade=half,0
+end height deep=1800 wide=2400 sky=0.9

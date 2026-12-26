@@ -1,0 +1,49 @@
+; A dark crust that broke into plates, with bright melt in the cracks. The colour is bright, but it gives no light.
+sliders width=90 cool=110 plates=110 rough=120 ember=120
+colours dark_crust=0e0c0f crust=3a3438 edge=571208 hot=ff4a06 white_hot=ffb52e
+half = flat 0.5
+warp = grain layers=6 x=4 y=4 salt=1 keep=0.6
+low = grain layers=4 x=2 y=2 salt=2 keep=0.55
+fine = grain layers=4 x=55 y=55 salt=3 keep=0.8
+dust = grain layers=2 x=260 y=260 salt=4 keep=0.9
+ae = cells edge warp=warp x=@plates(3,10) y=@plates(3,10) salt=5 jitter=0.95 bend=0.045
+ai = cells id warp=warp x=@plates(3,10) y=@plates(3,10) salt=5 jitter=0.95 bend=0.045
+ax = cells across warp=warp x=@plates(3,10) y=@plates(3,10) salt=5 jitter=0.95 bend=0.045
+ay = cells down warp=warp x=@plates(3,10) y=@plates(3,10) salt=5 jitter=0.95 bend=0.045
+be = cells edge warp=warp x=13 y=13 salt=6 jitter=0.95 bend=0.03
+rag = ragged layers=5 warp=warp x=9 y=9 salt=7 bend=0.03 keep=0.55
+tilt = slope ax ay ai tilt=9000 salt=8
+; cracks: wide ones between plates and fine ones here and there
+c1 = lean ae low by=0.10
+a1 = rise c1 from=@width(0.0,0.03) to=@width(0.03,0.15)
+crack = turn a1
+b1 = rise be from=0.0 to=0.045
+b2 = turn b1
+b3 = rise low from=0.45 to=0.62
+thin = times b2 b3
+open = max crack thin
+; some parts have cooled down
+k1 = rise warp from=@cool(0.0,0.42) to=@cool(0.05,0.62)
+hot = times open k1
+deepest = rise c1 from=0.0 to=@width(0.01,0.05)
+h0 = turn deepest
+heart = times h0 k1
+glow1 = rise c1 from=0.03 to=@ember(0.05,0.36)
+glow2 = turn glow1
+ember = times glow2 k1
+h1 = lean half low by=0.2
+h2 = lean h1 tilt by=0.5
+h3 = lean h2 rag by=@rough(0.05,0.3) mid=0.3
+h4 = lean h3 fine by=@rough(0.02,0.08)
+height = lean h4 open by=-0.45 mid=0
+hol = hollow mid gain=2
+t1 = lean half ai by=0.5
+t2 = lean t1 rag by=0.7
+t3 = lean t2 fine by=0.6
+t4 = lean t3 dust by=0.3
+tone = lean t4 hol by=-0.5
+layer - tone $dark_crust $crust rough=0.95,0.75 metal=0 shade=half,0
+layer ember fine $dark_crust $edge rough=0.9,0.8 metal=0 shade=half,0
+layer hot hot $edge $hot rough=0.7,0.5 metal=0 shade=half,0
+layer heart heart $hot $white_hot rough=0.5,0.4 metal=0 shade=half,0
+end height deep=9000 wide=2500 sky=0.8

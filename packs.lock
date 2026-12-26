@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "packs": {
+    "github:disturbing/omnigei-default-recipes@2b7eaebc3b520d923ea61b11e1885932140dc68f": "sha256:14e97c112e9bf33978a7568339c3fe74b305df914ea283f272a3d8e2c1f6eda4"
+  }
+}
