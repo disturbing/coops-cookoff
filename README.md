@@ -36,11 +36,11 @@ The first four have a [family](families/) here, which is the recipe for its kind
 
 ```sh
 git clone https://github.com/disturbing/coops-cookoff && cd coops-cookoff
-omnigei pack test
-omnigei pack cook real_rock_storybook ../storybook
+omnigei order test
+omnigei order real_rock_storybook ../storybook
 ```
 
-The mining world also needs the engine's trees and stones, since no recipe makes those yet: `omnigei pack cook mining_world ../mining --art FOLDER`.
+The mining world also needs the engine's trees and stones, since no recipe makes those yet: `omnigei order mining_world ../mining --art FOLDER`.
 
 ## Make your own
 
