@@ -1,0 +1,14 @@
+{
+  "about": "The yard in a village of a picture book: a courier in moss green, a flower meadow, painted brick and planks",
+  "roles": {
+    "runner": {"model": "forest_courier"},
+    "floor": {"material": "default:painted/flower_meadow"},
+    "front_wall": {"material": "default:painted/brick"},
+    "panel": {"material": "default:painted/brick"},
+    "rail": {"material": "default:painted/planks"},
+    "box": {"material": "default:painted/planks"},
+    "tread": {"material": "default:painted/planks"},
+    "riser": {"material": "default:painted/planks"},
+    "pier_tile": {"material": "default:painted/cobbles"}
+  }
+}

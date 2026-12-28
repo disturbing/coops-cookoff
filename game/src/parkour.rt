@@ -1,0 +1,77 @@
+//! Running vault over the 84 cm depth of the yard block. The simulation
+//! owns translation. The clip in art/vault.py moves the limbs around it.
+#![dialect(Rust)]
+use crate::{RUN, ease, turn_to};
+use omni_play::{real, set};
+use state::{AIR, EDGE_X, EDGE_Z, FACE, LANDING, PACE, PHASE, TAKE_X, TAKE_Z};
+use state::{VAULT, VX, VY, VZ, X, Y, Z};
+
+#[total]
+fn advance(tick: u64) -> u64
+    ensures { result ≡ min (tick + 1) 46 }
+{
+    if tick < 46 { tick + 1 } else { 46 }
+}
+
+// The caller supplies a grounded jump at a reachable face. A standing
+// grab, a lateral approach and either long crossing use the mantle.
+pub fn can_vault(state: &[u64], face: f64) -> bool {
+    let vz = real(state, VZ);
+    (face == 180.0 && vz <= -2.0) || (face == 0.0 && vz >= 2.0)
+}
+
+pub fn start_vault(state: &mut [u64], ex: f64, ez: f64, face: f64)
+    ensures { length state.new ≡ length state.old }
+{
+    let x = real(state, X);
+    let z = real(state, Z);
+    set(state, TAKE_X, x);
+    set(state, TAKE_Z, z);
+    set(state, EDGE_X, ex);
+    set(state, EDGE_Z, ez);
+    set(state, FACE, face);
+    state[AIR] = 0;
+    state[LANDING] = 0;
+    state[VAULT] = 0;
+    vault(state);
+}
+
+pub fn vault(state: &mut [u64])
+    ensures { length state.new ≡ length state.old }
+{
+    let tick = advance(state[VAULT]);
+    state[VAULT] = tick;
+    let t = tick as f64 / 46.0;
+    let face = real(state, FACE);
+    turn_to(state, face);
+    let sign = if face == 180.0 { -1.0 } else { 1.0 };
+
+    // Remove the offset from a slightly early or late takeoff before the
+    // hand plants. During support the root is tied exactly to the block.
+    let ex = real(state, EDGE_X);
+    let launch = real(state, EDGE_Z) - sign * 0.43;
+    let settle = 1.0 - ease(tick as f64 / 10.0);
+    let x = ex + (real(state, TAKE_X) - ex) * settle;
+    // The planted palm releases at 55%. Carry the trailing boot another
+    // 15 cm past the far arris while accelerating into the first stride.
+    let u = ((t - 0.55) / 0.45).max(0.0);
+    let follow = 0.15 * u * u * (1.12 - 0.12 * u);
+    let z = launch + sign * (1.80 * t + follow) + (real(state, TAKE_Z) - launch) * settle;
+    let y = 3.60 * t * (1.0 - t);
+    let vx = (x - real(state, X)) * 60.0;
+    let vz = (z - real(state, Z)) * 60.0;
+    let vy = (y - real(state, Y)) * 60.0;
+    set(state, X, x);
+    set(state, Y, y);
+    set(state, Z, z);
+    set(state, VX, vx);
+    set(state, VY, if tick == 46 { 0.0 } else { vy });
+    set(state, VZ, if tick == 46 { sign * RUN } else { vz });
+
+    // The hidden running cycle must finish on a left strike at touchdown.
+    // Ease the phase toward that integer without reversing the gait clock.
+    let phase = real(state, PHASE);
+    let remaining = (47 - tick) as f64;
+    set(state, PHASE, phase + (phase.floor() + 1.0 - phase) / remaining);
+    set(state, PACE, RUN);
+}

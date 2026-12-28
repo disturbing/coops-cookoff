@@ -1,21 +1,48 @@
 # Coop's cook-off
 
-Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has six materials, and two menus that mix them with the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in here.
+Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has menus that change a whole game with one command, and menus that mix a world from several packs. They use the materials here and the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in here.
 
 **The engine isn't public yet. So you can read these recipes now, but you can't run them yet.** The commands below are those of the engine.
 
+## One game, three menus
+
+![The same yard four times: as it is with a courier in orange, as a test hall with a white mannequin on planks, in violet with hull panels and neon, and in a flower meadow with a courier in green](pictures/readme/yard.jpg)
+
+The game in [game/](game/) is a practice yard: run, jump, climb, and swim to the island behind the ring. A menu changes who runs, what everything is made of, and the light. **The game itself never changes.** The same keys lead to the same place with each menu, tick by tick, and [check_menus.py](game/check_menus.py) plays it to prove that.
+
+| | Who runs | Made of | Light |
+| --- | --- | --- | --- |
+| The game's own | A courier in orange | Grey panels with a grid | A clear morning |
+| [Workshop](menus/yard_workshop.json) | A mannequin | Planks, clean plaster, brick and slate, all realistic | The same |
+| [Neon](menus/yard_neon.json) | The courier in magenta | Hull panels, plated rock, glowing cracks, wet asphalt | Violet and ice blue, with a magenta edge |
+| [Picture book](menus/yard_picture_book.json) | The courier in moss green | A flower meadow, painted brick and planks | Warm and soft |
+
+```sh
+cd game
+omnigei order use cookoff:yard_neon
+omnigei dev
+```
+
+Another `omnigei order use` changes the menu again, also while the game runs. `omnigei order use none` gives the game its own files back. The orange edges stay in every menu, because they say where hands can hold.
+
+A menu for the yard is three small files. The menu names a look and a cast, the [look](looks/neon_dusk.json) says how it is drawn, and the [cast](casts/yard_neon.json) says who or what plays each role:
+
+```json
+{"roles": {"runner": {"model": "night_courier"}, "floor": {"material": "scifi/neon_asphalt"}}}
+```
+
+## Two worlds
+
 ![Left a mining world of red rock with steel plates and glowing cracks, right a storybook forest below real mountains](pictures/readme/menus.jpg)
 
-## Two menus
-
-A menu takes a world from any pack and swaps what lies on its grounds.
+A menu can also take a world from any pack and swap what lies on its grounds.
 
 | | Begins with | Swaps |
 | --- | --- | --- |
 | [Mining world](menus/mining_world.json) | The realistic red rocks | Cliffs, red soil, roads and yards, all sci-fi |
 | [Real rock storybook](menus/real_rock_storybook.json) | The painted peaks | Cliffs, pebbles, sand, snow and tracks, all realistic. The rock has moss in the greens of the meadow. Trees and meadows stay painted |
 
-## Six materials
+## Seven materials
 
 ![Glowing cracks, hull panels, neon asphalt and plated rock, each from above, on a ball and as a wide ground](pictures/readme/scifi.jpg)
 
@@ -27,10 +54,11 @@ A menu takes a world from any pack and swaps what lies on its grounds.
 | [Neon asphalt](materials/scifi/neon_asphalt.json) | Dark asphalt with a few puddles. The neon in them is painted, not a mirror of real signs. |
 | [Green rock](materials/storybook/green_rock.json) | Real rock with bright moss, so that it fits painted grass |
 | [Track](materials/storybook/track.json) | Warm gravel for a storybook road |
+| [Clean plaster](materials/workshop/clean_plaster.json) | A light wall for the workshop, with few cracks |
 
 ![Green rock and track, each from above, on a ball and as a wide ground](pictures/readme/storybook.jpg)
 
-The first four have a [family](families/) here, which is the recipe for its kind. The other two change numbers and colours of the default recipes. The first lines of a family name the numbers and colours that you can change.
+The first four have a [family](families/) here, which is the recipe for its kind. The other three change numbers and colours of the default recipes. The first lines of a family name the numbers and colours that you can change.
 
 ## Try it
 
@@ -41,6 +69,8 @@ omnigei order real_rock_storybook ../storybook
 ```
 
 The mining world also needs the engine's trees and stones, since no recipe makes those yet: `omnigei order mining_world ../mining --art FOLDER`.
+
+The game looks for the engine in a folder `omnigei` beside this one. If yours is elsewhere, change `"engine"` in [game/omnigei.json](game/omnigei.json).
 
 ## Make your own
 
@@ -55,6 +85,12 @@ A menu of yours can be like one of these too, and swap only one thing:
 ```json
 {"like": "cookoff:mining_world", "swap": {"materials": {"cliff": "bare_rock"}}}
 ```
+
+## What is still missing
+
+- **No realistic person yet.** Recipes for people are checked, but they can't be put into a game yet.
+- **The sky and the island** look the same in every menu, since they are part of the game's own picture.
+- **The game is silent.** The sounds of the original aren't in here, see [SOURCES.md](SOURCES.md).
 
 ## License
 

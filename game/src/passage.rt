@@ -1,0 +1,239 @@
+//! One continuous route from the courtyard through the jetty to the island.
+#![dialect(Rust)]
+use crate::{DT, GRAVITY, RUN, WALK, cycles, ease, shore, steer, turn_to};
+use omni_play::{P, RIGHT_MOUSE, SHIFT, SPACE, held, pressed, real, set};
+use state::{AIR, BUOY, DEPTH, GATE, LANDFALL, LANDING, OCEAN, PACE, PHASE};
+use state::{PLUNGE, PULL, SOAK, SPLASH, TICK, VX, VY, VZ, WET, X, Y, Z};
+
+// The courtyard pavement is the simulation origin. Every model, camera,
+// swimmer and contact shares this same fixed offset above mean sea level.
+pub const ELEVATION: f64 = 2.42;
+const DECK: f64 = 3.20;
+const FLOAT: f64 = 1.04;
+
+#[total]
+fn crossing(arch: bool, outbound: bool, inbound: bool) -> bool
+    ensures { result ≡ true ↔ (arch ≡ true × (outbound ≡ true ⊎ inbound ≡ true)) }
+{
+    arch && (outbound || inbound)
+}
+
+// A visual tide measured in simulation ticks. Play it even when treading
+// water, hold through landfall, and unwind while walking out up the ramp.
+// The deck stays dry and the world is at full reach before the shelf.
+#[total]
+fn pull(previous: f64, wet: bool, at_sea: bool, z: f64, depth: f64) -> f64
+    ensures { 0.0 ≤ result × result ≤ 1.0 }
+{
+    if !at_sea { return 0.0; }
+    let approach = ((-z - 24.0) / 24.0).max(0.0).min(1.0);
+    if wet {
+        let advance = if depth < 0.55 { 1.0 / 138.0 } else { 0.0 };
+        (previous + advance).max(approach).min(1.0)
+    } else if z < -48.0 {
+        1.0
+    } else {
+        let ramp = ((-z - 15.0) / 9.0).max(0.0).min(1.0);
+        (previous - 1.0 / 132.0).max(0.0).min(ramp)
+    }
+}
+
+// Crossing changes only the movement rules and records the boundary event.
+// The slab, pier and threshold meet at exactly the same physical height.
+pub fn gate(state: &mut [u64]) {
+    let z = real(state, Z);
+    let vz = real(state, VZ);
+    let x = real(state, X);
+    let arch = (x - 1.85).abs() <= 1.52 && state[WET] == 0 && state[PLUNGE] == 0
+        && real(state,Y) >= 0.77;
+    let out = state[OCEAN] == 0 && z <= -12.2 && vz < 0.0;
+    let back = state[OCEAN] != 0 && z > -12.2 && vz > 0.0;
+    if crossing(arch, out, back) {
+        state[OCEAN] ^= 1;
+        state[GATE] = 36;
+    }
+    let reach = pull(real(state,PULL), state[WET] != 0, state[OCEAN] != 0, z, real(state,DEPTH));
+    set(state,PULL,reach);
+}
+
+fn pier(x: f64, z: f64) -> bool {
+    x >= -0.55 && x <= 4.25 && z >= -18.0 && z <= -12.0
+}
+
+fn ramp(x: f64, z: f64) -> bool {
+    x >= 4.25 && x <= 6.65 && z >= -26.5 && z <= -12.2
+}
+
+// This solid slipway drops 36 cm per metre to a submerged toe.
+// See art/gate.py. The landing on top is flush with the jetty.
+pub fn slipway(z: f64) -> f64 {
+    DECK + 0.36 * (z + 14.5).min(0.0)
+}
+
+fn bank(x: f64, z: f64) -> f64 {
+    if ramp(x,z) { slipway(z) } else { shore::height(x,z) }
+}
+
+pub fn floor(x: f64, y: f64, z: f64) -> f64 {
+    let height = if pier(x,z) && y + ELEVATION >= DECK - 0.27 { DECK }
+        else { bank(x,z) };
+    height - ELEVATION
+}
+
+// Contact envelopes shared by the camera and the swimmer. Keep the toe
+// of the ramp and the underside of the pier navigable at the waterline.
+#[total]
+pub fn basalt(x: f64, z: f64) -> bool {
+    let a = (x+11.7)/6.95;
+    let b = (z+12.0)/5.70;
+    let c = (x-13.8)/6.00;
+    let d = (z+11.25)/5.30;
+    let strip = z > -14.05 && z < -11.80 && ((x > -10.80 && x < -0.72) || (x > 6.97 && x < 12.8));
+    strip || a*a+b*b < 1.0 || c*c+d*d < 1.0
+}
+
+// Stop the body, not its tangent velocity, against the foundation and
+// the two long sides of the slipway. Swimming up its open toe is allowed.
+fn solid(x: f64, z: f64, y: f64) -> bool {
+    if basalt(x,z) { return true; }
+    if z > -12.46 && z < -10.44 && x > -11.06 && x < 13.06 { return true; }
+    if z > -10.5 && z < 6.78 && x > -5.34 && x < 6.84 { return true; }
+    ramp(x,z) && slipway(z) > y + 0.27
+}
+
+fn position(state: &mut [u64], x: f64, y: f64, z: f64) {
+    let vx = (x - real(state, X)) / DT;
+    let vy = (y - ELEVATION - real(state, Y)) / DT;
+    let vz = (z - real(state, Z)) / DT;
+    set(state, X, x);
+    set(state, Y, y - ELEVATION);
+    set(state, Z, z);
+    set(state, VX, vx);
+    set(state, VY, vy);
+    set(state, VZ, vz);
+}
+
+// Use the surface field sampled by the water mesh. Depth measures positive
+// metres below that field. Keep vertical control independent of stroke speed.
+fn swim(state: &mut [u64], input: &[u64], dx: f64, dz: f64, sprint: bool) {
+    let cruise = if sprint { 11.6 } else { 7.7 };
+    let vx = real(state, VX);
+    let vz = real(state, VZ);
+    let mut x = (real(state, X) + (vx + 0.095*(dx*cruise-vx))*DT).max(-85.0).min(85.0);
+    let mut z = (real(state, Z) + (vz + 0.095*(dz*cruise-vz))*DT).max(-185.0).min(32.0);
+    let high = real(state,Y) + ELEVATION;
+    if solid(x,real(state,Z),high) { x = real(state,X); }
+    if solid(x,z,high) { z = real(state,Z); }
+    let ground = bank(x,z);
+    let wave = shore::wave(x, z, state[TICK]);
+    let down = held(input, 0, P) || held(input, 0, RIGHT_MOUSE);
+    let target = if held(input, 0, SPACE) { -5.8 } else if down { 4.0 } else { -0.58 };
+    let old = real(state, BUOY);
+    let drive = old + (target-old)*0.14;
+    let depth = (real(state, DEPTH) + drive*DT).max(0.0).min((wave-ground-1.10-0.69*ease((-ground-5.0)/2.6)).max(0.0));
+    let y = wave - FLOAT - depth;
+    let wade = ease((ground + 1.25) / 0.56);
+    position(state, x, y + (ground-y)*wade, z);
+    set(state, DEPTH, depth);
+    set(state, BUOY, if depth <= 0.0 && drive < 0.0 { 0.0 } else { drive });
+    let speed = (real(state, VX)*real(state, VX)+real(state, VZ)*real(state, VZ)).sqrt();
+    let phase = real(state, PHASE);
+    set(state, PHASE, phase + DT*(0.56+0.053*speed));
+    set(state, PACE, speed);
+    let blend = real(state, SOAK) + 0.12;
+    set(state, SOAK, (1.0-wade).min(blend));
+    if ground >= -0.69 {
+        state[WET] = 0;
+        set(state, VY, 0.0);
+        set(state, DEPTH, 0.0);
+        set(state, BUOY, 0.0);
+        set(state, VX, dx*RUN);
+        set(state, VZ, dz*RUN);
+        set(state, PACE, RUN);
+    }
+}
+
+// Match the 64-tick Plunge. Hands cut the water before the hips pass the
+// surface. Ease out into a submerged streamline without stopping forward travel.
+fn plunge(state: &mut [u64]) {
+    state[PLUNGE] += 1;
+    let k = state[PLUNGE];
+    let x = real(state, X);
+    let z = real(state, Z) - (7.7 + 1.4*(1.0-ease(k as f64/25.0)))*DT;
+    let t = k.min(52) as f64 / 60.0;
+    let entry = DECK + 3.3*t - 9.5*t*t;
+    let tail = (k as f64 - 52.0).max(0.0)/12.0;
+    let wave = shore::wave(x, z, state[TICK]);
+    let y = entry + (wave-FLOAT-1.70-entry)*tail*(2.0-tail);
+    position(state, x, y, z);
+    set(state, DEPTH, (wave-y-FLOAT).max(0.0));
+    turn_to(state, 180.0);
+    state[AIR] = k;
+    if k == 49 { state[SPLASH] = 36; }
+    if k >= 52 {
+        state[WET] = 1;
+        state[AIR] = 0;
+        set(state, SOAK, 1.0);
+        set(state, PACE, 7.70);
+        set(state, PHASE, 0.0);
+    }
+}
+
+pub fn travel(state: &mut [u64], input: &[u64], dx: f64, dz: f64) {
+    let sprint = held(input, 0, SHIFT);
+    if state[PLUNGE] == 64 { state[PLUNGE] = 0; }
+    if state[PLUNGE] > 0 { plunge(state); return; }
+    if state[WET] != 0 { swim(state, input, dx, dz, sprint); return; }
+    let x = real(state, X);
+    let z = real(state, Z);
+    let y = real(state, Y) + ELEVATION;
+    let deck = pier(x, z) && y >= DECK - 0.01;
+    let push = state[AIR] == 0 && pressed(input, 0, SPACE);
+    let dive = held(input, 0, P) || held(input, 0, RIGHT_MOUSE);
+    if deck && state[AIR] == 0 && z <= -15.0 && (dive || (push && dz < -0.35)) {
+        plunge(state);
+        return;
+    }
+    let speed = if sprint { RUN } else { WALK };
+    let (vx, vz) = steer(state, dx, dz, speed);
+    let mut nx = (x + vx*DT).max(-85.0).min(85.0);
+    let mut nz = (z + vz*DT).max(-185.0).min(32.0);
+    if z >= -12.48 && (x-1.85).abs() <= 1.52 && y >= DECK - 0.01 { nx = nx.max(0.33).min(3.37); }
+    let tunnel = (nx-1.85).abs() <= 1.52 && y >= DECK - 0.01;
+    if !tunnel && solid(nx,nz,y) { nz = z; }
+    if ramp(nx,nz) && slipway(nz) > y + 0.27 { nx = x; }
+    // A runner may step up onto the deck from the last 27 cm of the slope.
+    // Catch a sideways stride below that lip instead of falling through it.
+    if ramp(x,z) && pier(nx,nz) && y < DECK - 0.27 && y > 0.75 { nx = x; }
+    let ground = floor(nx, y - ELEVATION, nz) + ELEVATION;
+    let mut h = ground;
+    let mut vy = if push { 5.75 } else { real(state, VY) };
+    if state[LANDING] > 0 { state[LANDING] -= 1; }
+    if push || state[AIR] > 0 || y-ground > 0.27 {
+        h = y + (vy - 0.5*GRAVITY*DT)*DT;
+        vy -= GRAVITY*DT;
+        state[AIR] = if state[AIR] == 0 && !push { 25 } else { state[AIR]+1 };
+        if vy <= 0.0 && h <= ground + 0.00001 {
+            h = ground;
+            state[LANDING] = 9;
+            state[AIR] = 0;
+        }
+    }
+    let dist = ((nx-x)*(nx-x)+(nz-z)*(nz-z)).sqrt();
+    let pace = (dist / DT).max(real(state, PACE) - 0.64);
+    let phase = real(state, PHASE) + cycles(dist, pace);
+    position(state, nx, h, nz);
+    set(state, PACE, pace);
+    set(state, PHASE, phase);
+    set(state, VY, if state[AIR] == 0 { 0.0 } else { vy });
+    if !deck && nz < -37.0 && h >= 0.0 && state[AIR] == 0 { state[LANDFALL] = 1; }
+    if state[AIR] > 0 && h <= 0.03 && y > 0.03 { state[SPLASH] = 36; }
+    if h <= -0.75 {
+        if state[AIR] != 0 { set(state, BUOY, 2.4); }
+        state[AIR] = 0;
+        state[WET] = 1;
+        state[LANDING] = 0;
+        set(state, SOAK, 0.1);
+        set(state, DEPTH, 0.0);
+    }
+}

@@ -1,0 +1,58 @@
+//! The compass is inlaid on the same sea wall from either shore.
+#![dialect(Rust)]
+use models::{ASTROLABE, CROSSING, SUNSEED};
+use omni_play::{direction, model, orb};
+
+#[total]
+fn cycle(tick: u64) -> u64
+    ensures { (result ≡ tick % 1440) × (result < 1440) }
+{
+    tick % 1440
+}
+
+pub fn draw(v: &mut [u64], p: &mut [u64], x: f64, z: f64, tick: u64) {
+    let cx = 1.85;
+    let cy = 4.91;
+    let front = -10.84;
+    model(v, p, ASTROLABE, cx, cy, front, 0.0, 1.0);
+    model(v, p, CROSSING, cx, cy, -12.20, 0.0, 1.0);
+    model(v, p, ASTROLABE, cx, cy, -12.23, 180.0, 1.0);
+    let gap = ((x-cx)*(x-cx) + (z-front)*(z-front)).sqrt();
+    if gap >= 16.0 { return; }
+    let near = ((7.0 - gap) * 0.20).max(0.0).min(1.0);
+    let active = near * near * (3.0 - 2.0 * near);
+    let visible = ((16.0 - gap) * 0.5).min(1.0);
+    let time = cycle(tick) as f64;
+    // Three pairs of compass needles orbit just inside the stone. Lift
+    // them out of their channel on approach, keeping the centre clear.
+    let mut i = 0;
+    while i < 12 {
+        let major = i % 2 == 0;
+        let offset = i as f64 * 30.0;
+        let angle = if major { time * 0.5 } else { -time * 0.75 };
+        let [a, b] = direction(angle + offset);
+        let [c, s] = direction(time * 2.0 + offset * 5.0);
+        let radius = if major { 2.328 - active * (0.23 + 0.07 * c) }
+            else { 2.31 - active * (0.045 + 0.036 * s) };
+        let above_floor = ((radius * b + 1.61) * 2.8).max(0.0).min(1.0);
+        let scale = above_floor * visible * if major { 0.42 + active * (0.49 + 0.12 * s) }
+            else { active * 0.39 };
+        if scale > 0.01 {
+            let fx = cx + radius * a;
+            let fy = cy + radius * b;
+            let fz = front + 0.10 - active * (0.47 + 0.38 * c);
+            model(v, p, SUNSEED, fx, fy, fz, time * 3.0 + offset, scale);
+            if major && active > 0.0 {
+                // Spark fragments trail the larger crystals, embedded in
+                // the opening's depth so they never eclipse the horizon.
+                let [tx, ty] = direction(angle + offset - 3.1);
+                model(v, p, SUNSEED, cx + tx * radius, cy + ty * radius, fz + 0.06,
+                      offset - time * 2.0, scale * 0.31 * active);
+                let size = 0.145 * scale;
+                orb(v, p, fx, fy - 1.2 * size, fz).seed(81 + i).tint(1)
+                    .size(size).strength(0.52 * active);
+            }
+        }
+        i += 1;
+    }
+}

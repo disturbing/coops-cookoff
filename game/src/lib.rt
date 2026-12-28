@@ -1,0 +1,506 @@
+//! Third-person controls in metres at 60 ticks per second. The animation
+//! follows distance travelled after collisions, including on the ramp.
+#![dialect(Rust)]
+mod deep;
+mod cut;
+mod ground;
+mod gate;
+mod lens;
+mod menu;
+mod parkour;
+mod reach;
+mod weight;
+mod passage;
+mod shore;
+mod sound;
+mod sunsea;
+mod swell;
+mod wake;
+mod view;
+mod yard;
+
+use models::{RUNNER, RUNNER_CLIMB, RUNNER_IDLE, RUNNER_JUMP, RUNNER_RUN, RUNNER_WALK};
+use models::{RUNNER_BALANCE, RUNNER_FALL, RUNNER_GLIDE, RUNNER_PLUNGE, RUNNER_STEADY, RUNNER_SWIM, RUNNER_TREAD, RUNNER_VAULT};
+use models::{RUNNER_PIVOTL, RUNNER_PIVOTR, RUNNER_REACH};
+use state::{BANK, CATCH_TICK, DRIVE, REACH};
+use state::{BALANCE, BUOY, DEPTH, GATE, OCEAN, PIVOT, PLUNGE, POISE, SOAK, SPLASH, TAKE_Y, VAULT, WET};
+use omni_play::{C, DOWN, E, LEFT, MOUSE, Q, R, RIGHT, SHIFT, SPACE, TAB, UP};
+use omni_play::{between, direction, held, mouse_moved, person, pressed, real, set};
+use state::{AIR, CLIMB, EDGE_X, EDGE_Z, EYE, FACE, HELP, LANDING, PACE, PHASE, TAKE_X, TAKE_Z};
+use state::{TICK, TILT, TURN, VX, VY, VZ, X, Y, YAW, Z, reset};
+
+const WALK: f64 = 1.35;
+const RUN: f64 = 3.6;
+const WALK_STRIDE: f64 = 1.35;
+const RUN_STRIDE: f64 = 2.4;
+const DT: f64 = 1.0 / 60.0;
+const GRAVITY: f64 = 14.375;
+
+// A single press chooses either a mantle or a jump, never a second jump
+// during a flight. The same transition applies while standing still.
+#[total]
+fn jump(grounded: bool, push: bool, grab: bool) -> bool
+    ensures { result ≡ true ↔ ((grounded ≡ true) × (push ≡ true) × (grab ≡ false)) }
+{
+    grounded && push && !grab
+}
+
+fn axis(a: bool, b: bool) -> f64 {
+    if a == b { 0.0 } else if a { -1.0 } else { 1.0 }
+}
+
+fn ease(value: f64) -> f64 {
+    let t = value.max(0.0).min(1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+// The baked walk and run put the same foot down at 0 and 0.5 cycles.
+// Travel in metres, speed in m/s. Use the same weights for the pose and
+// distance clock so braking and walk/run transitions also shorten the stride.
+fn gait(speed: f64) -> (f64, f64) {
+    ((speed / WALK).min(1.0), ease((speed - WALK) / (RUN - WALK)))
+}
+
+fn cycles(distance: f64, speed: f64) -> f64 {
+    let (walk, run) = gait(speed);
+    let stride = WALK_STRIDE * walk + (RUN_STRIDE - WALK_STRIDE) * run;
+    distance / stride.max(0.25)
+}
+
+// Aim along the shortest arc, easing the last few degrees. Keep yaw
+// unwrapped, even across north, for interpolation between simulation ticks.
+fn turn_to(state: &mut [u64], target: f64) {
+    let yaw = real(state, YAW);
+    let delta = target - yaw;
+    let short = delta - ((delta + 180.0) / 360.0).floor() * 360.0;
+    let limit = (short.abs() * 0.43).max(3.0).min(10.0);
+    set(state, YAW, yaw + short.max(-limit).min(limit));
+}
+
+// Turning back from rest takes nine stationary ten-degree steering ticks.
+// The feet take longer. Wind back an interrupted preparation, but once
+// committed finish the second step even if the stick returns to neutral.
+// This clock never feeds back into collision, heading or the distance clock.
+#[total]
+fn pivot(clock: f64, delta: f64, opposite: bool) -> f64 {
+    if clock == 0.0 {
+        if !opposite { return 0.0; }
+        return if delta > 0.0 { 1.0 } else { -1.0 };
+    }
+    let side = if clock > 0.0 { 1.0 } else { -1.0 };
+    if clock.abs() < 9.0 && delta * side < 9.99 {
+        return if clock.abs() <= 1.0 { 0.0 } else { clock - side };
+    }
+    if clock.abs() > 23.0 { return 0.0; }
+    clock + side
+}
+
+// At 60 Hz, take eight ticks to reach full sprint. Brake before transferring
+// weight to the next foot on sharp cuts. Limit changes to the entire velocity
+// vector so a diagonal start never accelerates faster than a straight one.
+fn steer(state: &[u64], dx: f64, dz: f64, speed: f64) -> (f64, f64) {
+    let vx = real(state, VX);
+    let vz = real(state, VZ);
+    let [fz, fx] = direction(real(state, YAW));
+    let alignment = dx * fx + dz * fz;
+    if state[AIR] != 0 {
+        if dx == 0.0 && dz == 0.0 { return (vx, vz); }
+        // Preserve lateral momentum. During a reversal, change the sign of
+        // travel along the input axis when the hips pass through sideways.
+        let x = vx + 0.075 * (dx * speed - vx);
+        let z = vz + 0.075 * (dz * speed - vz);
+        let along = x * dx + z * dz;
+        let turn = along.max(RUN * alignment.min(0.0)).min(RUN * alignment.max(0.0));
+        let correction = (turn - along).max(-0.36).min(0.36);
+        return (x + dx * correction, z + dz * correction);
+    }
+    let drive = speed * ease((alignment - 0.08) / 0.84);
+    let ax = dx * drive - vx;
+    let az = dz * drive - vz;
+    let limit = if ax * vx + az * vz < 0.0 {
+        0.225 + (0.125 * (vx * vx + vz * vz).sqrt()).min(0.41)
+    } else if speed == RUN { 0.45 } else { 0.21 };
+    let gain = limit / (ax * ax + az * az).sqrt().max(limit);
+    (vx + gain * ax, vz + gain * az)
+}
+
+fn orbit(state: &mut [u64], input: &[u64]) {
+    let mut turn = real(state, TURN) + 2.0 * axis(held(input, 0, Q), held(input, 0, E));
+    let mut tilt = real(state, TILT);
+    if held(input, 0, MOUSE) {
+        let mouse = mouse_moved(input, 0);
+        turn += mouse.x.max(-160.0).min(160.0) * 0.23;
+        tilt = (tilt + mouse.y * 0.012).max(-0.93).min(3.6);
+    }
+    if pressed(input, 0, C) {
+        turn = 180.0 - real(state, YAW);
+        tilt = 0.0;
+    }
+    set(state, TURN, turn);
+    set(state, TILT, tilt);
+}
+
+// Catch up to the ledge before the hands plant. During the pull, rise first
+// and then pass the feet over the lip, in sync with the Climb clip.
+fn climb(state: &mut [u64])
+    ensures { length state.new ≡ length state.old }
+{
+    let tick = state[CLIMB] as f64;
+    let face = real(state, FACE);
+    turn_to(state, face);
+    let [c, s] = direction(face);
+    let reach = ease(tick / 10.0);
+    let rise = ease((tick - 10.0) / 44.0);
+    let step = -0.36 + 0.71 * ease((tick - 30.0) / 39.0);
+    let tx = real(state, TAKE_X);
+    let tz = real(state, TAKE_Z);
+    let x = tx + (real(state, EDGE_X) + s * step - tx) * reach;
+    let z = tz + (real(state, EDGE_Z) + c * step - tz) * reach;
+    set(state, X, x);
+    set(state, Z, z);
+    let start = real(state, TAKE_Y);
+    let height = yard::height(real(state, EDGE_X) + s*0.35, real(state, EDGE_Z) + c*0.35);
+    // The packed clip grips a 72 cm block on tick 10. Jump the extra
+    // height during approach, then keep its hand and foot paths relative
+    // to the lip. A lower step never pulls the feet into the paving.
+    let lift = (height - start - yard::LEDGE).max(0.0);
+    set(state, Y, start + lift * reach + (height - start - lift) * rise);
+}
+
+fn move_player(state: &mut [u64], input: &[u64]) {
+    let x = real(state, X);
+    let z = real(state, Z);
+    let mut y = real(state, Y);
+    let side = axis(held(input, 0, LEFT), held(input, 0, RIGHT));
+    let ahead = axis(held(input, 0, DOWN), held(input, 0, UP));
+    let walking = side != 0.0 || ahead != 0.0;
+    let turn = real(state, TURN);
+    let [c, s] = direction(turn);
+    let length = (side * side + ahead * ahead).sqrt().max(1.0);
+    let dx = (side * c + ahead * s) / length;
+    let dz = (side * s - ahead * c) / length;
+    let [fz, fx] = direction(real(state, YAW));
+    if state[OCEAN] != 0 {
+        if walking && state[PLUNGE] == 0 {
+            let target = if ahead > 0.0 { 180.0 - side * 45.0 }
+                else if ahead < 0.0 { side * 45.0 } else { side * 90.0 };
+            turn_to(state, target - turn);
+        }
+        passage::travel(state, input, dx, dz);
+        return;
+    }
+    let ax = if walking { dx } else { fx };
+    let az = if walking { dz } else { fz };
+    let fast = held(input,0,SHIFT) && real(state,VZ).abs() >= 2.0;
+    let (bx, bz, bf, box_grab) = yard::hold(x, z, ax, az, fast);
+    let grounded = state[AIR] == 0;
+    let plane = if grounded { y } else { real(state, TAKE_Y) };
+    let (wx, wz, wf, wall_grab) = yard::wall_hold(x, plane, z, ax, az);
+    let block = box_grab && plane < 0.01;
+    let grab = block || wall_grab;
+    let push = pressed(input, 0, SPACE);
+    let (ex, ez, face) = if block { (bx, bz, bf) } else { (wx, wz, wf) };
+    let top = reach::height(ex, ez, face);
+    let high = top - plane > 1.02;
+    // Keep a tapped jump free. A held jump with travel toward the
+    // face can catch a tall ledge while the hands can still reach it.
+    let catch = !grounded && high && walking && held(input, 0, SPACE)
+        && state[AIR] >= 4 && state[AIR] <= 30 && y > plane && y < top
+        && (ex-x)*(ex-x) + (ez-z)*(ez-z) < 0.58*0.58;
+    if grab && ((grounded && push) || catch) {
+        if block && held(input, 0, SHIFT) && yard::vaultable(ex, ez, face) && parkour::can_vault(state, face) {
+            parkour::start_vault(state, ex, ez, face);
+            return;
+        }
+        set(state, TAKE_Y, y);
+        set(state, TAKE_X, x);
+        set(state, TAKE_Z, z);
+        set(state, EDGE_X, ex);
+        set(state, EDGE_Z, ez);
+        set(state, FACE, face);
+        set(state, VX, 0.0);
+        set(state, VZ, 0.0);
+        if high {
+            // Keep the incoming stride and blend it into the takeoff.
+            reach::start(state);
+        } else {
+            set(state, PACE, 0.0);
+            state[CLIMB] = 1;
+            climb(state);
+        }
+        return;
+    }
+    let facing = real(state, YAW);
+    let mut cutting = false;
+    if walking {
+        let target = if ahead > 0.0 { 180.0 - side * 45.0 }
+            else if ahead < 0.0 { side * 45.0 } else { side * 90.0 };
+        cutting = cut::face(state, target - turn, dx, dz, grounded && !push &&
+            held(input,0,SHIFT) && real(state,PACE)>0.0 && state[BALANCE]==0 &&
+            state[LANDING]==0 && state[PIVOT]==0);
+        if !cutting { turn_to(state, target - turn); }
+    }
+    if !cutting {
+        let yaw = real(state,YAW);
+        set(state,state::LAST_HEADING,yaw);
+    }
+    let opposite = walking && real(state, PACE) == 0.0 && dx * fx + dz * fz < -0.997;
+    let clock = pivot(real(state, PIVOT), real(state, YAW) - facing, opposite);
+    set(state, PIVOT, clock);
+    let takeoff = jump(grounded, push, grab);
+    let speed = if state[BALANCE] != 0 { 1.125 } else if held(input, 0, SHIFT) { RUN } else { WALK };
+    let (vx, vz) = if cutting { cut::velocity(state,dx,dz,speed) }
+        else { steer(state, dx, dz, speed) };
+    let (nx, nz) = yard::travel(x, z, y, vx * DT, vz * DT);
+    let ground = yard::height(nx, nz);
+    let mut vy = if takeoff { 5.75 } else { real(state, VY) };
+    if state[LANDING] > 0 { state[LANDING] -= 1; }
+    if takeoff || !grounded || y - ground > 0.27 {
+        // A level jump peaks at 1.15 m on tick 24 and lands on tick 48.
+        y += (vy - 0.5 * GRAVITY * DT) * DT;
+        vy -= GRAVITY * DT;
+        state[AIR] = if grounded && !takeoff { 25 } else { state[AIR] + 1 };
+        if vy <= 0.0 && y <= ground + 0.00001 {
+            state[AIR] = 0;
+            state[LANDING] = 9;
+        }
+    }
+    if state[AIR] == 0 { y = ground; vy = 0.0; }
+    let dist = ((nx - x) * (nx - x) + (nz - z) * (nz - z)).sqrt();
+    // A wall can stop travel in one tick. Let the pose settle while the
+    // contact clock stays put. Free travel follows measured speed directly.
+    let pace = (dist / DT).max(real(state, PACE) - 0.64);
+    let advances = if state[BALANCE] != 0 { dist / WALK_STRIDE } else { cycles(dist, pace) };
+    let phase = real(state, PHASE) + advances;
+    set(state, PHASE, phase);
+    set(state, PACE, pace);
+    set(state, X, nx);
+    set(state, Z, nz);
+    set(state, Y, y);
+    set(state, VX, (nx - x) * 60.0);
+    set(state, VZ, (nz - z) * 60.0);
+    set(state, VY, vy);
+}
+
+pub fn step(state: &mut [u64], input: &[u64]) {
+    if pressed(input, 0, R) { reset(state); return; }
+    let phase = real(state, PHASE);
+    let air = state[AIR];
+    let origin = real(state, Y);
+    let old_x = real(state, VX);
+    let old_z = real(state, VZ);
+    let heading = real(state, YAW);
+    if pressed(input, 0, TAB) { state[HELP] ^= 1; }
+    orbit(state, input);
+    if state[GATE] > 0 { state[GATE] -= 1; }
+    if state[SPLASH] > 0 { state[SPLASH] -= 1; }
+    if state[VAULT] == 46 { state[VAULT] = 0; }
+    if state[CLIMB] == 72 { state[CLIMB] = 0; }
+    if state[REACH] >= 20 {
+        state[REACH] = 0;
+        state[CATCH_TICK] = 0;
+        // An airborne catch can begin above the grip. The measured
+        // endpoint of Reach is the new origin of the pull in either case.
+        let grip_y = real(state, Y);
+        set(state, TAKE_Y, grip_y);
+        set(state, PACE, 0.0);
+        state[CLIMB] = 10;
+        climb(state);
+    } else if state[REACH] != 0 {
+        state[REACH] += 1;
+        reach::sample(state);
+    } else if state[CLIMB] != 0 {
+        state[CLIMB] += 1;
+        climb(state);
+    } else if state[VAULT] != 0 {
+        parkour::vault(state);
+    } else {
+        move_player(state, input);
+    }
+    passage::gate(state);
+    if state[OCEAN] != 0 || state[AIR] != 0 || state[CLIMB] != 0 ||
+        state[VAULT] != 0 || state[REACH] != 0 || state[LANDING] != 0 || state[POISE] != 0 {
+        set(state, PIVOT, 0.0);
+    }
+    // A walk-off shares the descent clock with a jump. Remember the
+    // takeoff plane so they can enter from different poses at any height.
+    if state[AIR] != 0 && state[PLUNGE] == 0 && air == 0 {
+        set(state, TAKE_Y, origin);
+    }
+    let rim = state[OCEAN] == 0 && yard::balancing(real(state, X),real(state, Z))
+        && state[AIR] == 0 && state[CLIMB] == 0;
+    state[BALANCE] = if rim { 1 } else { 0 };
+    let poise = real(state, POISE);
+    set(state, POISE, if rim { (poise+0.09).min(1.0) } else { (poise-0.12).max(0.0) });
+    weight::load(state, old_x, old_z, heading);
+    sound::step(state, phase, air);
+    let eye = real(state, EYE);
+    // Track small movements gently and pick up a fall before the boots
+    // leave the frame. Follow the same softened stair rise as the body.
+    let y = real(state, Y);
+    let target = if state[AIR] == 0 && state[OCEAN] == 0 && state[CLIMB] == 0 {
+        support(real(state, X), y, real(state, Z), real(state, VZ))
+    } else { y };
+    let follow = 0.18 + 0.22 * ease((target - eye).abs() / 0.30);
+    set(state, EYE, eye + (target - eye) * follow);
+}
+
+// Soften only the visual root as it crosses a tread. The collision floor
+// stays exact, and standing still always recovers the actual floor height.
+fn support(x: f64, y: f64, z: f64, vz: f64) -> f64 {
+    if yard::balancing(x,z) || x >= 3.94 || z > -7.5 || z < -9.3 { return y; }
+    let level = ease((-z - 7.8) / 0.48 + 0.5) + ease((-z - 8.4) / 0.48 + 0.5)
+        + ease((-z - 9.0) / 0.48 + 0.5);
+    y + (0.26 * level - y) * ease(vz.abs() / WALK)
+}
+
+// Predict the first reachable support along the descent. Hold the current
+// horizontal velocity, obey the same obstacles as the simulation, and stop
+// at the jump apex window. New steering is picked up on the next tick.
+fn contact_in(state: &[u64]) -> u64
+    ensures { 1 ≤ result × result ≤ 24 }
+{
+    let ocean = state[OCEAN] != 0;
+    let dx = real(state, VX) * DT;
+    let dz = real(state, VZ) * DT;
+    let mut x = real(state, X);
+    let mut y = real(state, Y);
+    let mut z = real(state, Z);
+    let mut vy = real(state, VY);
+    for tick in 1u64..24 {
+        let (nx, nz) = if ocean { (x + dx, z + dz) } else { yard::travel(x, z, y, dx, dz) };
+        let bed = if ocean { passage::floor(nx, y, nz).max(-0.75 - passage::ELEVATION) } else { yard::height(nx, nz) };
+        y += (vy - 0.5 * GRAVITY * DT) * DT;
+        if y <= bed + 0.00001 { return tick; }
+        vy -= GRAVITY * DT;
+        x = nx;
+        z = nz;
+    }
+    24
+}
+
+pub fn draw(before: &[u64], now: &[u64], v: &mut [u64], p: &mut [u64]) {
+    view::draw(before, now, v, p);
+    let x = between(before, now, X, v);
+    let y = between(before, now, Y, v) + passage::ELEVATION;
+    let z = between(before, now, Z, v);
+    // The action and the body must sample the same fraction of this tick.
+    let lag = 1.0 - v[0].min(65536) as f64 / 65536.0;
+    let elapsed = (now[TICK] as f64 - lag).max(0.0);
+    let yaw = between(before, now, YAW, v);
+    let phase = between(before, now, PHASE, v);
+    let pace = between(before, now, PACE, v);
+    let (walk, run) = gait(pace);
+    let root = if before[AIR] == 0 && now[AIR] == 0 && now[OCEAN] == 0 && now[CLIMB] == 0 {
+        support(x, y - passage::ELEVATION, z, between(before, now, VZ, v)) + passage::ELEVATION
+    } else { y };
+    let action = if now[CLIMB] > 0 { RUNNER_CLIMB } else { RUNNER_JUMP };
+    let air = (now[AIR] as f64 - lag).max(0.0);
+    let pull = if before[REACH] == 20 { 10.0 } else { (now[CLIMB] as f64 - lag).max(0.0) };
+    let at = if now[CLIMB] > 0 { pull / 72.0 } else if now[AIR] > 0 { air / 48.0 } else { 0.999 };
+    let drop = air >= 24.0 && air < 30.0 && real(now, Y) <= real(now, TAKE_Y);
+    let entry = if drop { air - 24.0 } else { air };
+    let weight = if now[CLIMB] > 0 { ease(pull / 6.0) * ease((72.0 - pull) / 6.0) }
+        else if now[AIR] > 0 { ease(entry / 6.0) }
+        else if now[LANDING] > 0 || before[LANDING] == 1 { ease((now[LANDING] as f64 + lag) / 9.0) }
+        else { 0.0 };
+    if now[PLUNGE] > 0 {
+        let t = (now[PLUNGE] as f64-lag).max(0.0);
+        person(v,p,RUNNER,x,y,z).turned(yaw)
+            .clip(RUNNER_RUN, phase)
+            .blend(RUNNER_PLUNGE,(t/64.0).min(0.9999),ease(t/6.0));
+    } else if now[WET] != 0 {
+        let depth = between(before,now,DEPTH,v);
+        let swim = ease(pace/3.8);
+        let under = ease(depth/0.76);
+        let immersed = between(before,now,SOAK,v);
+        let moving = if pace > 2.4 { RUNNER_RUN } else { RUNNER_WALK };
+        // Tilt the streamline into a descent. Reuse the fourth blend slot
+        // for the feet when the bottom shelves into wading depth.
+        let pitch = ease(between(before,now,BUOY,v)/4.0)*under*0.57;
+        let shore = 1.0-immersed;
+        let diving = pitch > 0.0 && shore <= 0.0;
+        person(v,p,RUNNER,x,y,z).turned(yaw)
+            .clip(RUNNER_TREAD,elapsed/144.0)
+            .blend(RUNNER_SWIM,phase,swim)
+            .blend(RUNNER_GLIDE,phase,under)
+            .blend(if diving { RUNNER_PLUNGE } else { moving },
+                   if diving { 0.6875 } else { phase }, if diving { pitch } else { shore });
+    } else if now[REACH] > 0 {
+        let t = now[REACH] as f64 - lag;
+        let caught = now[CATCH_TICK] > 0;
+        let at = (t/20.0).min(0.99999);
+        if caught {
+            let jump = (now[CATCH_TICK] as f64 + t-10.0)/48.0;
+            person(v,p,RUNNER,x,y,z).turned(yaw)
+                .clip(RUNNER_JUMP, jump)
+                .blend(RUNNER_REACH, at, ease((t-10.0)/7.0));
+        } else {
+            person(v,p,RUNNER,x,y,z).turned(yaw)
+                .clip(RUNNER_IDLE, elapsed/180.0)
+                .blend(RUNNER_WALK, phase, walk)
+                .blend(RUNNER_RUN, phase, run)
+                .blend(RUNNER_REACH, at, ease(t/6.0));
+        }
+    } else if now[VAULT] > 0 {
+        let t = (now[VAULT] as f64-lag).max(0.0);
+        person(v,p,RUNNER,x,y,z).turned(yaw)
+            .clip(RUNNER_RUN,phase)
+            .blend(RUNNER_VAULT,t/46.0,ease(t/4.0)*ease((46.0-t)/2.5));
+    } else if (now[POISE] > 0 || before[POISE] > 0) && now[AIR] == 0 && now[LANDING] == 0 {
+        let balance = ease(between(before,now,POISE,v));
+        let moving = ease((pace-0.08)/0.78);
+        person(v,p,RUNNER,x,root,z).turned(yaw)
+            .clip(RUNNER_IDLE,elapsed/180.0)
+            .blend(RUNNER_WALK,phase,walk)
+            .blend(RUNNER_STEADY,elapsed/72.0,balance)
+            .blend(RUNNER_BALANCE,phase,moving*balance);
+    } else if now[AIR] > 0 || (now[LANDING] > 0 && now[BALANCE] != 0) {
+        // Time the landing reach from remaining clearance. Long drops hold
+        // an airborne silhouette rather than looping back to the jump start.
+        let descent = (air - 24.0).max(0.0);
+        let (sample, fall) = if now[AIR] > 24 && real(now, VY) < 0.0 {
+            let remaining = (contact_in(now) as f64 + lag) * DT;
+            let reach = (1.0 - remaining / 0.8).max(0.5).min(0.999);
+            let land = 0.5 + (reach - 0.5) * ease(descent / 6.0);
+            (land, ease(descent / 10.0) * ease((remaining - 0.05) / 0.18))
+        } else { (at, 0.0) };
+        // Retain the outgoing gait, including the raised arms on a narrow
+        // rim. Walk has full weight before Run starts, freeing the fourth
+        // clip slot for the airborne loop.
+        let rim = before[POISE] != 0 || now[BALANCE] != 0;
+        let moving = if rim { ease((pace - 0.08) / 0.78) } else { walk };
+        person(v, p, RUNNER, x, y, z).turned(yaw)
+            .clip(if rim { RUNNER_STEADY } else { RUNNER_IDLE },
+                  if rim { elapsed / 72.0 } else { elapsed / 180.0 })
+            .blend(if rim { RUNNER_BALANCE } else { RUNNER_WALK }, phase, moving)
+            .blend(RUNNER_RUN, phase, if rim { 0.0 } else { run })
+            .blend(RUNNER_JUMP, sample, weight)
+            .blend(RUNNER_FALL, descent / 60.0, fall);
+    } else if now[PIVOT] != 0 {
+        // Remove the steering turn and substitute the authored quarter arc.
+        // Leave additional yaw from continued input intact. Fade the stance
+        // into the live stride as soon as the runner starts travelling.
+        let clock = between(before, now, PIVOT, v);
+        let side = if clock > 0.0 { 1.0 } else { -1.0 };
+        let t = clock.abs() / 24.0;
+        let offset = side * (90.0 * ease(t) - clock.abs().min(9.0) * 10.0);
+        let hold = (1.0 - ease(pace / WALK)) * ease(clock.abs()) * ease(24.0 - clock.abs());
+        let clip = if side > 0.0 { RUNNER_PIVOTL } else { RUNNER_PIVOTR };
+        person(v, p, RUNNER, x, root, z).turned(yaw + offset)
+            .clip(RUNNER_IDLE, elapsed / 180.0)
+            .blend(RUNNER_WALK, phase, walk)
+            .blend(RUNNER_RUN, phase, run)
+            .blend(clip, t.min(0.9999), hold);
+    } else if now[CLIMB] > 0 || weight > 0.0 {
+        person(v, p, RUNNER, x, root, z).turned(yaw)
+            .clip(RUNNER_IDLE, elapsed / 180.0)
+            .blend(RUNNER_WALK, phase, walk)
+            .blend(RUNNER_RUN, phase, run)
+            .blend(action, at.min(0.999), weight);
+    } else {
+        ground::draw(v,p,x,root,z,yaw,walk,run,phase,elapsed,
+            between(before,now,BANK,v),between(before,now,DRIVE,v));
+    }
+    view::overlay(now,v,p);
+}

@@ -1,0 +1,31 @@
+//! Only draw this surface with the camera above the waterline.
+#![dialect(Rust)]
+use crate::shore;
+use models::{FLECKS, SWELL, WASH};
+use omni_play::{direction, model};
+
+// Reduce integer ticks before conversion. Seven short glint cycles fit into
+// one 720-tick swell. The wave translation is shared with swimmer buoyancy.
+#[total]
+fn ripple(tick: u64) -> u64
+    ensures { result ≡ tick % 720 × result < 720 }
+{
+    tick % 720
+}
+
+pub fn draw(v: &mut [u64], p: &mut [u64], tick: u64, offset: f64) {
+    let [u, w] = shore::drift(tick);
+    let (x, y, z) = (0.9 * u, 0.022 * u, 1.4 * w);
+    model(v, p, SWELL, x, y, z, 0.0, 1.0);
+
+    // Small changes of height hide and reveal individual facets at crests.
+    let t = ripple(tick) as f64;
+    let [flash, breeze] = direction(t * 3.5);
+    let [cap, drift] = direction(t * 1.5);
+    model(v, p, FLECKS, x + 0.17 * breeze, y + 0.013 * flash, z + 0.19 * cap, 0.0, 1.0);
+
+    // Wash was built in beach coordinates. Let the front run up the slope
+    // as the swell rises, then pull back to leave broken patches of spume.
+    let radius = 1.0 - 0.010 * cap;
+    model(v, p, WASH, 1.85 + 0.28 * x, 0.015 * cap + 0.007 * drift + y, -87.0 + offset + 0.28 * z, 0.0, radius);
+}

@@ -1,0 +1,142 @@
+//! The ocean camera shares the courtyard orbit. Distances are in metres.
+#![dialect(Rust)]
+use crate::{passage, shore, yard};
+use omni_play::{between, direction, look, real};
+use state::{DEPTH, EYE, OCEAN, PLUNGE, TILT, TURN, VX, VZ, WET, X, Y, Z};
+
+// Wave crests never change which side of the water the lens sees.
+#[total]
+fn submerged(wet: u64, below: bool) -> bool
+    ensures { result ≡ true ↔ (wet ≡ 1 × below ≡ true) }
+{
+    wet == 1 && below
+}
+
+fn ease(value: f64) -> f64 {
+    let t = value.max(0.0).min(1.0);
+    t*t*(3.0 - 2.0*t)
+}
+
+// Trace a padded segment through the real countersunk opening, across
+// the courtyard and underneath the jetty. All distances use sea level.
+// Projection and light remain unchanged when the player crosses the wall.
+fn pier(x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64) -> f64 {
+    if z < -33.0 || z > 13.0 || (x - 1.0).abs() > 25.0 { return 1.0; }
+    let mut scale = 1.0f64;
+    let mut i = 1;
+    while i <= 32 {
+        let t = i as f64 / 32.0;
+        let u = x + t*dx;
+        let h = y + t*dy;
+        let w = z + t*dz;
+        let radius = ((u-1.85)*(u-1.85) + (h-4.91)*(h-4.91)).sqrt();
+        // A soft margin around the opening makes the camera extend
+        // continuously as the outside shoulder comes clear of a pillar.
+        let width = (u-1.0).abs() - 11.99;
+        let front = (w+11.545).abs() - 0.845;
+        let aperture = (2.08-radius).min(h-3.39);
+        let rim = width.max(front).max(h-8.66).max(aperture);
+        let base = u > -5.27 && u < 6.77 && w >= -10.78 && w < 6.72 &&
+            h < yard::height(u,w) + passage::ELEVATION + 0.19;
+        let deck = u > -0.74 && u < 4.44 && w >= -18.19 && w <= -12.01
+            && h >= 2.53 && h <= 3.39;
+        let slip = u > 4.06 && u < 6.84 && w >= -26.69 && w <= -12.01
+            && h < passage::slipway(w) + 0.19;
+        if (h < 4.8 && passage::basalt(u,w)) || base || deck || slip || rim <= 0.0 {
+            scale = scale.min((t - 0.03125).max(0.08));
+            break;
+        }
+        scale = scale.min((t - 0.03125 + rim*1.72).max(0.08));
+        i += 1;
+    }
+    scale
+}
+
+pub fn camera(before: &[u64], now: &[u64], v: &mut [u64], p: &mut [u64]) -> (bool, bool)
+    ensures { length p.new ≡ length p.old }
+{
+    let x = between(before, now, X, v);
+    let y = between(before, now, Y, v) + passage::ELEVATION;
+    let z = between(before, now, Z, v);
+    let h = (between(before, now, EYE, v) + passage::ELEVATION).max(y-0.25).min(y+0.35);
+    let tilt = between(before, now, TILT, v);
+    let depth = between(before, now, DEPTH, v);
+    let under = submerged(now[WET], depth >= 0.55);
+    let afloat = ease((-y-0.15) / 0.80);
+    let dive = ease((depth-0.10) / 0.90);
+    let swell = afloat * (1.0-dive);
+    let yard = ease((z+16.5)/7.5) * ease((y-1.6)/0.82);
+    let lag = 1.0 - v[0].min(65536) as f64 / 65536.0;
+    let plunge = (now[PLUNGE] as f64 - lag).max(0.0);
+    let arc = ease(plunge / 21.0) * ease((64.0-plunge) / 22.0);
+    // Follow the dive in profile so the pier never crosses the trailing
+    // camera. Return to the player's orbit before steering resumes.
+    let track = ease(plunge / 30.0) * ease((64.0-plunge) / 26.0);
+    let [c, s] = direction(between(before, now, TURN, v) + 83.0*track);
+    let vx = real(now, VX);
+    let vz = real(now, VZ);
+    let surge = afloat * ease(((vx*vx+vz*vz).sqrt()-2.0) / 8.0);
+
+    // Draw in at the surface so the recovery arm and bow wave have a
+    // readable silhouette. Keep the wider profile view through the plunge.
+    let follow = swell * (1.0 - arc);
+    let back = 3.48 - 0.48*yard + 0.37*afloat + 0.42*arc - 0.96*follow;
+    let aspect = p[12] as f64 / (p[13] as f64).max(1.0);
+    let close = ease((4.25-(z+11.55).abs())/2.1) * ease(((x-1.85).abs()-0.15)/1.32);
+    let side = (1.0 - 0.83*close) * (aspect*0.78 - 0.31).max(0.0).min(0.86)
+        * (1.0 - 0.39*afloat - 0.18*follow - 0.31*yard - 1.83*track);
+    let dx = -s*back + c*side;
+    let dz = c*back + s*side;
+    let focus = h + 1.00 - 0.043*yard + 0.36*swell + 0.09*dive - 0.14*arc - 0.115*follow;
+    let entry = ease((plunge-40.0)/12.0) * ease((64.0-plunge)/10.0);
+    let mut eye = h + 1.52 - 0.14*yard + 0.49*swell - 0.09*dive + 0.76*arc + tilt - 0.44*entry - 0.255*follow;
+    // The near plane must stay clear of the rippling surface on either side.
+    eye = if under { eye.min(-0.26) } else { eye.max(0.34) };
+    if z > -23.0 && z < -5.0 && (x - 1.85).abs() < 7.5 && y < 0.4 {
+        eye = eye.min(2.41);
+    }
+    let mut arm = pier(x, focus, z, dx, eye-focus, dz);
+    // Raise the lens over a hill, checking the whole sightline. When diving
+    // into a bank, shorten the arm rather than coming out of the water.
+    if (z+87.0).abs() < 55.0 {
+        let mut i = 1;
+        while i <= 8 {
+            let t = i as f64 / 8.0;
+            let floor = shore::height(x + dx*t, z + dz*t) + 0.32;
+            if under && floor > -0.26 {
+                arm = (t-0.125).max(0.08);
+                break;
+            }
+            eye = eye.max(focus + (floor-focus) / t);
+            i += 1;
+        }
+    }
+    // Close to masonry the shortened boom rises instead of cutting
+    // through the runner. Keep the original under-deck waterline.
+    let lift = ease((y-1.6)/0.82) * (1.0-arm*arm);
+    let mut ey = focus + (eye-focus)*arm + 2.56*lift;
+    // A lifted boom can meet the arch's crown even if its original
+    // sightline cleared the aperture. Bound the height along that ray.
+    if lift > 0.0 && (z+11.55).abs() < 6.5 {
+        let mut k = 1;
+        while k <= 16 {
+            let f = k as f64 / 16.0;
+            let u = x - 1.85 + dx*arm*f;
+            let w = z + 11.55 + dz*arm*f;
+            let clear = (w.abs()-0.88).max(0.0);
+            let roof = 4.91 + (4.20-u*u).max(0.0).sqrt() + clear*9.0;
+            ey = ey.min(focus + (roof-focus).max(0.0)/f);
+            k += 1;
+        }
+    }
+    look(v, p, [x+dx*arm, ey, z+dz*arm], [x+c*side*arm, focus, z+s*side*arm]);
+    // Continuously widen the vertical field of view near obstructions.
+    p[76] = ((0.425 + 0.024*yard + 0.042*surge + 0.053*arc + 0.20*(1.0-arm)) * 65536.0) as u64;
+    // A shoulder camera can pass the midpoint of the sleeve several
+    // strides before or after its target, including on the reverse orbit.
+    // Beyond the doorway, circling the seawall must never enter the set.
+    let ez = z + dz*arm;
+    let in_arch = (x-1.85).abs() < 2.4 && (z+11.55).abs() < 5.2 && y > 2.7;
+    let inside = if in_arch { ez >= -11.55 } else { now[OCEAN] == 0 };
+    (under, inside)
+}

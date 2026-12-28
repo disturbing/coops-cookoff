@@ -1,0 +1,84 @@
+//! Over the runner's right shoulder. All distances are in metres.
+#![dialect(Rust)]
+use crate::{deep, gate, lens, menu, passage, shore, sunsea, swell, wake};
+use models::{ATOLL, HORIZON, PALMS};
+use state::{HELP, OCEAN, PACE, PHASE, PULL, SPLASH, WET, Y, YAW};
+use models::{GRASS, STUDIO, YARD};
+use omni_play::{between, model, rect, text, window};
+use state::{AIR, TICK, X, Z};
+
+pub fn draw(before: &[u64], now: &[u64], v: &mut [u64], p: &mut [u64]) {
+    let x = between(before,now,X,v);
+    let z = between(before,now,Z,v);
+    let y = between(before,now,Y,v) + passage::ELEVATION;
+    let tick = now[TICK];
+    let (dive, inside) = lens::camera(before,now,v,p);
+    if dive {
+        deep::draw(v,p,x,y,z,tick);
+    } else {
+        sunsea::light(v,p,x,y,z,tick);
+        menu::look(v,p);
+        model(v,p,HORIZON,0.0,0.0,0.0,0.0,1.0);
+        // Interpolate inverse range so the shore grows smoothly on
+        // screen. Move the entire island, its canopy and breaking surf
+        // together. Leave the field of view, swimmer and pier untouched.
+        let t = crate::ease(between(before,now,PULL,v));
+        let offset = -210.0 * (1.0-t) / (1.0 + 2.35*t);
+        model(v,p,ATOLL,0.0,0.0,offset,0.0,1.0);
+        model(v,p,PALMS,0.0,0.0,offset,0.0,1.0);
+        swell::draw(v,p,tick,offset);
+        model(v,p,YARD,0.0,passage::ELEVATION,0.0,0.0,1.0);
+        if inside {
+            // Project the neutral backdrop about the actual eye. Its rim
+            // stays at exactly the same screen coordinates, but the sky
+            // no longer casts a moving roof shadow over the launch deck.
+            let ex = (p[64] as i32) as f64 / 65536.0;
+            let ey = (p[65] as i32) as f64 / 65536.0;
+            let ez = (p[66] as i32) as f64 / 65536.0;
+            let k = 8.0;
+            model(v,p,STUDIO,ex*(1.0-k),passage::ELEVATION*k+ey*(1.0-k),ez*(1.0-k),0.0,k);
+        }
+    }
+    if !inside {
+        model(v,p,GRASS,1.85,4.91,-12.20,0.0,1.0);
+    }
+    gate::draw(v,p,x,z,tick);
+    let wet = now[WET] != 0 || now[SPLASH] > 0;
+    if wet || (now[AIR] == 0 && y < 0.15) {
+        let yaw = between(before,now,YAW,v);
+        let speed = between(before,now,PACE,v);
+        let level = if dive { y+0.99 } else { shore::wave(x,z,tick) };
+        let phase = between(before,now,PHASE,v);
+        if wet {
+            wake::draw(v,p,x,level,z,yaw,speed,tick,now[SPLASH],dive,phase);
+        } else if level > y {
+            wake::wade(v,p,x,level,z,yaw,speed,tick,phase,level-y);
+        }
+    }
+}
+
+fn hint(v: &mut [u64], p: &mut [u64], x: f64, y: f64, key: &str, action: &str) {
+    text(v, p, key, x, y, 17.0, 0xffb082);
+    text(v, p, action, x + 100.0, y, 17.0, 0xfff7ec);
+}
+
+pub fn overlay(now: &[u64], v: &mut [u64], p: &mut [u64]) {
+    if now[HELP] == 0 { return; }
+    let screen = window(v,p);
+    let x = screen.wide - 325.0;
+    rect(v,p,x-18.0,24.0,319.0,256.0,0x142432).round(12.0).fade(0.9);
+    hint(v,p,x,40.0,"WASD","Move");
+    if now[OCEAN] != 0 {
+        hint(v,p,x,68.0,"Shift","Swim fast or run");
+        hint(v,p,x,96.0,"Space","Dive off pier or rise");
+        hint(v,p,x,124.0,"P or RMB","Dive underwater");
+    } else {
+        hint(v,p,x,68.0,"Shift","Run");
+        hint(v,p,x,96.0,"Space","Jump / hold to catch");
+        hint(v,p,x,124.0,"Sprint +","Space to vault low");
+    }
+    hint(v,p,x,152.0,"Q/E or drag","Orbit");
+    hint(v,p,x,180.0,"C","Center camera");
+    hint(v,p,x,208.0,"R","Reset");
+    hint(v,p,x,236.0,"Tab","Hide controls");
+}

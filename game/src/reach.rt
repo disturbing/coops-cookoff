@@ -1,0 +1,54 @@
+//! Two entrances to the same hand plant. Both finish 36 cm from the lip
+//! with the ledge 72 cm above the animated origin, at frame 10 of Climb.
+#![dialect(Rust)]
+use crate::{ease, turn_to, yard};
+use omni_play::{direction, real, set};
+use state::{AIR, CATCH_TICK, EDGE_X, EDGE_Z, FACE, LANDING, REACH, TAKE_X, TAKE_Y, TAKE_Z, VY, X, Y, Z};
+
+#[total]
+fn first(air: u64) -> u64
+    ensures { air ≡ 0 → result ≡ 1 }
+    ensures { air ≢ 0 → result ≡ 11 }
+{
+    if air == 0 { 1 } else { 11 }
+}
+
+pub fn height(x: f64, z: f64, face: f64) -> f64 {
+    let [c, s] = direction(face);
+    yard::height(x + s*0.35, z + c*0.35)
+}
+
+pub fn start(state: &mut [u64])
+    ensures { length state.new ≡ length state.old }
+{
+    let air = state[AIR];
+    state[CATCH_TICK] = air;
+    state[REACH] = first(air);
+    state[AIR] = 0;
+    state[LANDING] = 0;
+    set(state, VY, 0.0);
+    sample(state);
+}
+
+pub fn sample(state: &mut [u64])
+    ensures { length state.new ≡ length state.old }
+{
+    let face = real(state, FACE);
+    turn_to(state, face);
+    let [c, s] = direction(face);
+    let ex = real(state, EDGE_X);
+    let ez = real(state, EDGE_Z);
+    let tick = state[REACH] as f64;
+    let caught = state[CATCH_TICK] != 0;
+    let approach = if caught { (tick-10.0)/10.0 } else { (tick-4.0).max(0.0)/16.0 };
+    let left = 1.0 - approach;
+    let mount = if caught { 1.0 - left*left*left } else { approach*(2.0-approach) };
+    let forward = ease(approach);
+    let tx = real(state, TAKE_X);
+    let tz = real(state, TAKE_Z);
+    let base = real(state, TAKE_Y);
+    let target = height(ex, ez, face) - yard::LEDGE;
+    set(state, X, tx + (ex - s*0.36 - tx)*forward);
+    set(state, Z, tz + (ez - c*0.36 - tz)*forward);
+    set(state, Y, base + (target-base)*mount);
+}

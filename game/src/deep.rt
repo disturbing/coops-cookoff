@@ -1,0 +1,129 @@
+//! Lagoon below the surface. The camera and swimmer belong to the caller.
+#![dialect(Rust)]
+use models::{CANOPY, FIN, PLANKTON, REEF, SHOAL};
+use omni_play::{bright_edge, corners, daylight, direction, floor, glare, model};
+
+// Keep floating point angles bounded. Every oscillator completes a whole
+// number of turns in 120 seconds, including the tail beat.
+#[total]
+fn clock(tick: u64) -> u64
+    ensures { result < 7200 }
+{
+    tick % 7200
+}
+
+// Each dartfish has its own orbit radius, height, lag and tail phase.
+// The fish and its fin share a pivot at the base of the tail.
+fn school(v: &[u64], p: &mut [u64], x: f64, y: f64, z: f64, size: f64, phase: f64, t: f64) {
+    let mut i = 0u64;
+    while i < 11 {
+        let k = i as f64;
+        let [wide, high] = direction(138.0 * k);
+        let [beat, _] = direction(t * 14.0 + k * 103.0);
+        let [flow, bob] = direction(0.8 * t + k * 35.0);
+        let a = phase + 0.30 * t - k * 7.3 + flow * 2.0;
+        let [c, s] = direction(a);
+        let radius = 5.7 + 1.23 * wide + 0.2 * flow;
+        let px = x + radius * s;
+        let py = y + 0.68 * high + 0.23 * bob;
+        let pz = z + radius * c;
+        let scale = size * (1.0 + 0.19 * bob);
+        model(v, p, SHOAL, px, py, pz, a + 4.5 * beat, scale);
+        model(v, p, FIN, px, py, pz, a - 28.0 * beat, scale);
+        i += 1;
+    }
+}
+
+// Warm light entering from ahead, green bounce below, increasing haze at depth.
+// RGB radiance, fog and exposure use Q16. Mirror the sun's Z axis in Q30.
+fn light(v: &mut [u64], p: &mut [u64], y: f64) {
+    daylight(v, p, 11.5);
+    p[79] = 61000;
+    p[82] = 0u32.wrapping_sub(p[82] as u32) as u64;
+    let down = ((-y - 1.0) / 8.0).max(0.0).min(1.0);
+    p[83] = (440000.0 - 220000.0 * down) as u64;
+    p[84] = (510000.0 - 124000.0 * down) as u64;
+    p[85] = (462000.0 - 57000.0 * down) as u64;
+    // The underside is an optical surface. Leave the shadow region off
+    // the reef so this opaque mesh does not eclipse the entire lagoon.
+    p[87] = 360 * 65536;
+    p[90] = 16 * 65536;
+    p[93] = 256;
+    p[96] = 14710;
+    p[97] = 47600;
+    p[98] = 60100;
+    p[99] = 265;
+    p[100] = 7050;
+    p[101] = 15700;
+    p[102] = 3320;
+    p[103] = 11900;
+    p[104] = 17400;
+    p[105] = (4630.0 + 1540.0 * down) as u64;
+    p[106] = 0;
+    p[107] = 103720;
+    bright_edge(v, p, 0x96f9ff, 0.029);
+    corners(v, p, 0.31);
+    glare(v, p, 0.089);
+    floor(v, p, 0x1c8183);
+    p[112] = 0u32.wrapping_sub(10 * 65536) as u64;
+}
+
+// Project the sun into the camera frame. Several low-intensity, overlapping
+// strips simulate scattered light along the view without a volume texture.
+// They vanish on turns away from the sun and sway with the canopy.
+fn axis(p: &[u64], i: usize) -> f64 {
+    (p[i] as i32) as f64 / 1073741824.0
+}
+
+fn sun(p: &[u64], i: usize) -> f64 {
+    axis(p,i) * axis(p,80) + axis(p,i+1) * axis(p,81) + axis(p,i+2) * axis(p,82)
+}
+
+fn rays(v: &mut [u64], p: &mut [u64], t: f64) {
+    let right = sun(p,67);
+    let up = sun(p,70);
+    let ahead = -sun(p,73);
+    let visibility = (ahead+0.13).max(0.0) * (1.62*up).min(1.0);
+    if visibility < 0.08 { return; }
+    let screen = omni_play::window(v,p);
+    let f = 32768.0 / (p[76] as f64).max(1.0);
+    let mut i = 0;
+    while i < 9 {
+        let q = i as f64;
+        let [shift, shimmer] = direction(138.3*q + t*0.35);
+        let [gap, thin] = direction(146.0*q);
+        let a = gap*0.53 + shift*0.071 + 0.57*right;
+        let x0 = screen.wide*0.5 + a * screen.high;
+        let slope = ((f*right-a*ahead)/(f*up-0.5*ahead).max(0.38)).max(-2.0).min(2.0);
+        let mut k = 0;
+        while k < 12 {
+            let part = k as f64 / 11.0;
+            let end = (0.86 - 0.66*part + 0.08*shimmer) * screen.high;
+            let width = (0.08 + part)*(0.156+0.09*thin)*screen.high;
+            let alpha = 0.021 * visibility * (0.96+0.18*shift-0.39*part);
+            omni_play::line(v,p,x0+slope*120.0,-120.0,x0-slope*end,end,width,0xa1e8dc)
+                .fade(alpha).glow();
+            k += 1;
+        }
+        i += 1;
+    }
+}
+
+pub fn draw(v: &mut [u64], p: &mut [u64], x: f64, y: f64, z: f64, tick: u64)
+    ensures { length p.new ≡ length p.old }
+{
+    light(v, p, y);
+    let t = clock(tick) as f64;
+    rays(v, p, t);
+    let [wave, drift] = direction(t * 0.45);
+    let [sway, lift] = direction(t * 0.65);
+    model(v, p, REEF, 0.0, 0.0, 0.0, 0.0, 1.0);
+    model(v, p, CANOPY, 0.56 * wave, 0.02 * lift, 0.87 * drift, 0.0, 1.0);
+    model(v, p, PLANKTON, 0.37 * drift, 0.47 * lift, 0.18 * sway, 0.0, 1.0);
+    model(v, p, PLANKTON, 3.8 + 0.41 * sway, -0.45 * wave, -82.4 + 0.42 * drift, 179.0, 1.0);
+    if x.abs() < 40.0 && z < 10.0 && z > -83.0 {
+        school(v, p, -2.8, -2.65, -30.0, 1.02, 102.0, t);
+        school(v, p, 5.5, -4.9, -40.0, 1.14, 252.0, t);
+        school(v, p, -0.4, -2.7, -47.0, 0.94, 145.0, t);
+    }
+}

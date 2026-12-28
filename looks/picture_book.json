@@ -1,0 +1,5 @@
+{
+  "about": "A page of a picture book: warm light, soft corners, no hard black",
+  "rim": {"strength": 40, "colours": ["#fff0b8"]},
+  "camera": {"glow": 10, "vignette": 14, "darks": 30, "darks colour": "#3b2a4d", "lights": 30, "lights colour": "#fff1c9"}
+}

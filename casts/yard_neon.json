@@ -1,0 +1,13 @@
+{
+  "about": "The yard as a landing deck: a courier in magenta, hull panels, plated blocks, and neon in wet asphalt",
+  "roles": {
+    "runner": {"model": "night_courier"},
+    "floor": {"material": "scifi/neon_asphalt"},
+    "front_wall": {"material": "scifi/hull_panels"},
+    "panel": {"material": "scifi/hull_panels"},
+    "rail": {"material": "scifi/hull_panels"},
+    "box": {"material": "scifi/plated_rock"},
+    "riser": {"material": "scifi/glowing_cracks"},
+    "pier_tile": {"material": "scifi/neon_asphalt"}
+  }
+}

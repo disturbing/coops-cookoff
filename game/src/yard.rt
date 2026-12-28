@@ -1,0 +1,174 @@
+//! Walkable surfaces in metres. Match the cut, coping and portal in art/yard.py.
+//! Each vault face is 0.84 m from its opposite face. The full width is safe
+//! for a mantle. A speed vault also needs room for the support hand.
+const LEDGE_DEPTH: f64 = 0.84;
+pub const LEDGE: f64 = 0.72;
+const HIGH: f64 = 1.44;
+const RADIUS: f64 = 0.26;
+const STEP_UP: f64 = 0.27;
+const WEST: f64 = -4.5;
+const EAST: f64 = 6.0;
+const BACK: f64 = 6.0;
+const FRONT_STOP: f64 = -10.67;
+const GATE: f64 = 1.85;
+const OPEN: f64 = 1.52;
+
+// A mantle needs all three facts. An adjacent wall in the wrong direction
+// must never steal a jump from the player.
+#[total]
+fn reachable(close: bool, facing: bool, within_reach: bool) -> bool
+    ensures { result ≡ true ↔ (close ≡ true × facing ≡ true × within_reach ≡ true) }
+{
+    close && facing && within_reach
+}
+
+// Only move the player back out of a block's clearance radius after a
+// walk-off. On the cap itself there must be no horizontal obstruction.
+#[total]
+fn obstructed(below_lip: bool, within_radius: bool, closing: bool) -> bool
+    ensures { result ≡ true ↔ (below_lip ≡ true × within_radius ≡ true × closing ≡ true) }
+{
+    below_lip && within_radius && closing
+}
+
+fn apron(x: f64, z: f64) -> f64 {
+    if x >= 3.94 { return ((-z - 4.8) * (0.78 / 4.8)).min(0.78).max(0.0); }
+    if z <= -9.0 { 0.78 } else if z <= -8.4 { 0.52 } else if z <= -7.8 { 0.26 } else { 0.0 }
+}
+
+// The side copings meet the back at nearly the same elevation. Evaluating
+// their true slopes also lets the runner walk all the way up the west ridge.
+fn west(z: f64) -> f64 {
+    if z < -4.62 { 1.72 + (-4.62 - z) * (1.88 / 6.28) }
+    else if z < -1.25 { 1.72 }
+    else { 1.72 - (z + 1.25) * (0.36 / 7.25) }
+}
+
+fn east(z: f64) -> f64 {
+    if z < -4.62 { 1.84 - (-4.62 - z) * (0.56 / 6.28) }
+    else { 1.84 - (z + 4.62) * (0.48 / 10.62) }
+}
+
+pub fn balancing(x: f64, z: f64) -> bool {
+    x <= WEST || x >= EAST || z >= BACK
+}
+
+// Open the view as soon as the lens and runner rise clear of a nearby
+// coping. Waiting for the root to cross the lip snaps the camera on a pull-up.
+pub fn rim_view(x: f64, eye: f64, z: f64) -> f64
+    ensures { 0.0 ≤ result × result ≤ 1.0 }
+{
+    let a = x-WEST;
+    let b = EAST-x;
+    let c = BACK-z;
+    let gap = a.min(b).min(c);
+    let top = if gap == c { 1.34 } else if gap == a { west(z) } else { east(z) };
+    crate::ease((1.35-gap)/0.95) * crate::ease((eye+1.10-top)/0.74)
+}
+
+// Only the two low vaults share a depth. Test the tall box independently
+// as it spans the split between those two approach lanes.
+fn block(x: f64, tall: bool) -> (f64, f64, f64, f64) {
+    if tall { return (-2.02, -0.56, -4.92, -6.16); }
+    let (left, right, near) = if x < -0.8 { (WEST, -1.85, -2.23) } else { (0.26, 2.76, -3.8) };
+    (left, right, near, near - LEDGE_DEPTH)
+}
+
+fn block_distance_squared(x: f64, z: f64, tall: bool) -> f64 {
+    let (left, right, near, far) = block(x, tall);
+    let dx = (left - x).max(x - right).max(0.0);
+    let dz = (far - z).max(z - near).max(0.0);
+    dx * dx + dz * dz
+}
+
+pub fn high_box(x: f64, z: f64) -> bool {
+    block_distance_squared(x, z, true) < 0.055 * 0.055
+}
+
+pub fn height(x: f64, z: f64) -> f64 {
+    if z >= BACK { return 1.34; }
+    if x <= WEST { return west(z); }
+    if x >= EAST { return east(z); }
+    // The ball of a foot can still be on the lip as the ankle passes it.
+    if high_box(x, z) { return HIGH; }
+    if block_distance_squared(x, z, false) < 0.055 * 0.055 { LEDGE } else { apron(x, z) }
+}
+
+fn approaches(x: f64, z: f64, nx: f64, nz: f64, y: f64, tall: bool) -> bool {
+    let top = if tall { HIGH } else { LEDGE };
+    let gap = block_distance_squared(nx, nz, tall);
+    obstructed(y < top, gap < RADIUS * RADIUS, gap < block_distance_squared(x, z, tall))
+}
+
+fn blocked(x: f64, z: f64, nx: f64, nz: f64, y: f64) -> bool {
+    // Permit travel away from a face when the runner starts a fall inside
+    // its clearance radius. Above a coping the next section is walkable.
+    // A jump onto the wall must clear the lip before moving over it.
+    let reach = if balancing(x, z) { y + STEP_UP } else { y };
+    if nx < x && nx < WEST + RADIUS && west(nz) > reach { return true; }
+    if nx > x && nx > EAST - RADIUS && east(nz) > reach { return true; }
+    if nz > z && nz > BACK - RADIUS && 1.34 > reach { return true; }
+    if apron(nx, nz) > y + STEP_UP { return true; }
+    approaches(x, z, nx, nz, y, true) || approaches(x, z, nx, nz, y, false)
+}
+
+// Resolve the axes separately so diagonal input slides along a wall. Keep
+// the centre inside the outer edge. In the splayed opening, constrain the
+// sides of the short tunnel rather than snapping back out of the facade.
+pub fn travel(x: f64, z: f64, y: f64, dx: f64, dz: f64) -> (f64, f64) {
+    let mut nx = (x + dx).max(-4.87).min(6.37);
+    if z < FRONT_STOP { nx = nx.max(GATE - OPEN).min(GATE + OPEN); }
+    if blocked(x, z, nx, z, y) { nx = x; }
+    let front = if nx >= GATE - OPEN && nx <= GATE + OPEN { -12.25 } else { FRONT_STOP };
+    let mut nz = (z + dz).max(front).min(6.35);
+    if blocked(nx, z, nx, nz, y) { nz = z; }
+    (nx, nz)
+}
+
+// Closest reachable handhold on the face the player is approaching.
+// Return its centre, facing from +Z in degrees, and eligibility.
+pub fn hold(x: f64, z: f64, dx: f64, dz: f64, sprint: bool) -> (f64, f64, f64, bool) {
+    let (ex, ez, face, grab) = grip(x, z, dx, dz, sprint, true);
+    if grab { return (ex, ez, face, true); }
+    grip(x, z, dx, dz, sprint, false)
+}
+
+fn grip(x: f64, z: f64, dx: f64, dz: f64, sprint: bool, tall: bool) -> (f64, f64, f64, bool) {
+    let (left, right, near, far) = block(x, tall);
+    // Give runners time to reach a hand forward before the contact window.
+    let reach = if sprint { 0.88 } else { 0.58 };
+    let across = x.max(left + 0.22).min(right - 0.22);
+    let along = z.max(far + 0.21).min(near - 0.21);
+    if (x - across).abs() <= 0.28 {
+        if z > near && z - near < reach && dz < -0.55 { return (across, near, 180.0, true); }
+        if z < far && far - z < reach && dz > 0.55 { return (across, far, 0.0, true); }
+    }
+    if (z - along).abs() <= 0.25 {
+        if x < left && left - x < 0.58 && dx > 0.55 { return (left, along, 90.0, true); }
+        if x > right && x - right < 0.58 && dx < -0.55 { return (right, along, -90.0, true); }
+    }
+    (x, z, 0.0, false)
+}
+
+pub fn vaultable(ex: f64, ez: f64, face: f64) -> bool {
+    if high_box(ex, ez) { return false; }
+    let (left, right, near, far) = block(ex, false);
+    // The supporting palm lands 37 cm left of the runner. Leave another
+    // 10 cm of cap beyond the hand even when approaching close to a corner.
+    let room = 0.47;
+    ex >= left && ex <= right && ((face == 180.0 && ez == near && ex <= right - room)
+        || (face == 0.0 && ez == far && ex >= left + room))
+}
+
+fn mantle(gap: f64, approach: f64, rise: f64) -> bool {
+    reachable(gap > 0.0 && gap < 0.58, approach > 0.55, rise > STEP_UP && rise <= 1.68)
+}
+
+pub fn wall_hold(x: f64, y: f64, z: f64, dx: f64, dz: f64) -> (f64, f64, f64, bool) {
+    if !balancing(x, z) {
+        if mantle(x - WEST, -dx, west(z) - y) { return (WEST, z, -90.0, true); }
+        if mantle(EAST - x, dx, east(z) - y) { return (EAST, z, 90.0, true); }
+        if mantle(BACK - z, dz, 1.34 - y) { return (x, BACK, 0.0, true); }
+    }
+    (x, z, 0.0, false)
+}

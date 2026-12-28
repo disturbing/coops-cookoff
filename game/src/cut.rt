@@ -1,0 +1,68 @@
+//! Grounded running turns. Angular speeds are in degrees per 60 Hz step.
+#![dialect(Rust)]
+use omni_play::{direction, real, set};
+use state::{VX, VZ, YAW, LAST_HEADING};
+use crate::ease;
+
+#[total]
+fn active(free: bool, changing: bool, rotating: bool) -> bool
+    ensures { result ≡ true ↔ (free ≡ true × (changing ≡ true ⊎ rotating ≡ true)) }
+{
+    free && (changing || rotating)
+}
+
+// The body accelerates toward the command and brakes over the final few
+// frames. Reserve enough arc to shed the remaining velocity after this tick.
+// Continue an established turn across the ambiguous half-circle boundary.
+#[total]
+fn rate(delta: f64, previous: f64) -> f64 {
+    let short = delta - ((delta + 180.0) / 360.0).floor() * 360.0;
+    let arc = if short * previous < 0.0 && short.abs() > 172.0 {
+        if previous > 0.0 { short + 360.0 } else { short - 360.0 }
+    } else { short };
+    // n decelerating steps cover n * v - 3 * n * (n - 1) / 2 degrees.
+    let ticks = (((6.0 * arc.abs() + 2.25).sqrt() - 1.5) / 3.0).floor() + 1.0;
+    let limit = (arc.abs() / ticks + 1.5 * (ticks - 1.0)).min(12.0);
+    let wanted = arc.max(-limit).min(limit);
+    // A new command can interrupt a cut before the weight transfer ends.
+    let response = if wanted * previous < 0.0 { 6.0 } else { 3.0 };
+    previous + (wanted - previous).max(-response).min(response)
+}
+
+// Store the previous heading only for consecutive moving turns.
+pub fn face(state: &mut [u64], target: f64, dx: f64, dz: f64, free: bool) -> bool
+    ensures { length state.new ≡ length state.old }
+{
+    let yaw = real(state, YAW);
+    let vx = real(state, VX);
+    let vz = real(state, VZ);
+    let spin = yaw - real(state, LAST_HEADING);
+    let previous = if spin.abs() <= 12.001 { spin } else { 0.0 };
+    let changing = (vx * dz - vz * dx).abs() > 0.08 || vx * dx + vz * dz < -0.08;
+    if !active(free, changing, previous != 0.0) { return false; }
+    let step = rate(target - yaw, previous);
+    set(state, LAST_HEADING, yaw);
+    set(state, YAW, yaw + step);
+    true
+}
+
+// Drop speed as the turn tightens. Drive along the rotating hips with a
+// small lead into the new line. Reversals round the supporting foot at low
+// speed, maintaining a live stride through the change of direction.
+pub fn velocity(state: &[u64], dx: f64, dz: f64, speed: f64) -> (f64, f64) {
+    let vx = real(state, VX);
+    let vz = real(state, VZ);
+    let [fz, fx] = direction(real(state, YAW));
+    let alignment = dx * fx + dz * fz;
+    let drive = speed * (0.10 + 0.90 * ease((alignment + 0.23) / 1.23));
+    let spin = real(state, YAW) - real(state, LAST_HEADING);
+    let lead = 0.22 * ease((spin.abs() - 2.0) / 7.0);
+    let ax = (fx + lead * (dx - fx)) * drive - vx;
+    let az = (fz + lead * (dz - fz)) * drive - vz;
+    // Ease off the push while angular momentum opposes the new input.
+    let counter = (dx * fz - dz * fx) * spin;
+    let interrupted = counter < -0.1 || (spin.abs() < 0.1 && alignment < 0.95);
+    let limit = if interrupted { 0.29 } else if vx*dx + vz*dz >= -0.01 && alignment<0.94 { 0.65 } else { 0.55 };
+    let gain = limit / (ax * ax + az * az).sqrt().max(limit);
+    (vx + gain * ax, vz + gain * az)
+}

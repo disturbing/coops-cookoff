@@ -1,0 +1,71 @@
+//! The simulation records contacts in metres. The starter plays a sound for each. This copy has no sounds, so nobody plays them.
+#![dialect(Rust)]
+use omni_play::{happen, real};
+use state::{AIR, CLIMB, DEPTH, EVENTS, GATE, LANDING, PACE, PHASE};
+use state::{REACH, SPLASH, VAULT, VX, VZ, WET, X, Y, Z};
+
+const STEP: u64 = 128;
+const JUMP: u64 = 129;
+const LAND: u64 = 130;
+const GRIP: u64 = 131;
+const PULL: u64 = 132;
+const ENTRY: u64 = 133;
+const CROSSING: u64 = 134;
+const STROKE: u64 = 135;
+
+// A full gait cycle spans two strikes. Ignore sub-step drift at a stop,
+// and let the landing impact own the first few ticks after a jump.
+#[total]
+fn strike(previous: u64, current: u64, moving: bool, landing: u64) -> bool
+    ensures { result ≡ true ↔ (previous < current × moving ≡ true × landing ≡ 0) }
+{
+    previous < current && moving && landing == 0
+}
+
+fn contact(state: &mut [u64], kind: u64, source: u64) {
+    let (x, y, z) = (real(state, X), real(state, Y), real(state, Z));
+    happen(state, EVENTS, kind, source, x, y, z);
+}
+
+pub fn step(state: &mut [u64], previous_phase: f64, previous_air: u64) {
+    let climb = state[CLIMB];
+    let vault = state[VAULT];
+    let before = (previous_phase * 2.0) as u64;
+    let now = (real(state, PHASE) * 2.0) as u64;
+    if state[GATE] == 36 { contact(state, CROSSING, 1); }
+    if state[SPLASH] == 36 {
+        // The diving hands break the surface before the hips submerge.
+        contact(state, ENTRY, 1);
+    } else if state[WET] != 0 {
+        // Alternate hand entries at phases 0 and 0.5. When submerged,
+        // Glide and the current replace the sounds of surface swimming.
+        let moving = real(state, PACE) > 0.25 && real(state, DEPTH) < 0.42;
+        if strike(before, now, moving, state[SPLASH]) {
+            contact(state, STROKE, 1 + now % 4);
+        }
+    } else if vault > 0 {
+        if vault == 1 { contact(state, JUMP, 1); }
+        if vault == 17 { contact(state, GRIP, 1); }
+        if vault == 25 { contact(state, PULL, 1); }
+        if vault == 46 { contact(state, LAND, 1); }
+    } else if state[REACH] > 0 {
+        if state[REACH] == 5 { contact(state, JUMP, 1); }
+    } else if climb > 0 {
+        // Match the hand purchase, weight transfer and two shoe plants in Climb.
+        if climb == 10 { contact(state, GRIP, 1); }
+        if climb == 18 { contact(state, PULL, 1); }
+        if climb == 36 { contact(state, STEP, 3); }
+        if climb == 62 { contact(state, STEP, 2); }
+    } else if state[AIR] == 1 {
+        contact(state, JUMP, 1);
+    } else if state[AIR] == 0 && previous_air > 0 {
+        contact(state, LAND, 1);
+    } else if state[AIR] == 0 {
+        let (vx, vz) = (real(state, VX), real(state, VZ));
+        if strike(before, now, vx*vx + vz*vz > 0.24*0.24, state[LANDING]) {
+            // Odd strikes are right, even left. Sources 1–4 walk, 5–8 run.
+            let first = if real(state, PACE) > 2.4 { 5 } else { 1 };
+            contact(state, STEP, first + now % 4);
+        }
+    }
+}

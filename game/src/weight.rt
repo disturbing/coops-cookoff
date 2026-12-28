@@ -1,0 +1,51 @@
+//! Acceleration in the runner's frame. This changes the pose only.
+//! The capsule and the foot clock continue to use measured displacement.
+#![dialect(Rust)]
+use crate::{WALK, RUN};
+use omni_play::{direction, real, set};
+use state::{AIR, BALANCE, BANK, CLIMB, DRIVE, LANDING, PIVOT, REACH, VAULT, WET, VX, VZ, YAW};
+
+#[total]
+fn supported(air: u64, climb: u64, reach: u64, vault: u64) -> bool
+    ensures { result ≡ true ↔ (air ≡ 0 × climb ≡ 0 × reach ≡ 0 × vault ≡ 0) }
+{
+    air == 0 && climb == 0 && reach == 0 && vault == 0
+}
+
+// Fast response into the load, softer release after the foot takes it.
+// Exact zero at rest avoids accumulating small permanent blend weights.
+fn follow(value: f64, demand: f64) -> f64 {
+    let target = demand.max(-1.0).min(1.0);
+    let amount = if value*target < 0.0 { 0.23 }
+        else if target.abs() > value.abs() { 0.174 } else { 0.095 };
+    let next = value + (target-value)*amount;
+    if next.abs() < 0.002 { 0.0 } else { next.max(-1.0).min(1.0) }
+}
+
+pub fn load(state: &mut [u64], old_x: f64, old_z: f64, heading: f64)
+    ensures { length state.new ≡ length state.old }
+{
+    if !supported(state[AIR], state[CLIMB], state[REACH], state[VAULT])
+        || state[WET] != 0 || state[BALANCE] != 0 || state[LANDING] != 0 || state[PIVOT] != 0 {
+        set(state, BANK, 0.0);
+        set(state, DRIVE, 0.0);
+        return;
+    }
+    let x = real(state, VX);
+    let z = real(state, VZ);
+    let speed = (x*x + z*z).sqrt();
+    let old = (old_x*old_x + old_z*old_z).sqrt();
+    let angle = real(state, YAW);
+    let [c, s] = direction((angle + heading)*0.5);
+    let across = (x-old_x)*c - (z-old_z)*s;
+    // At speed the head and shoulder can lead the hips into a turn.
+    // At rest the pivot animation owns the weight transfer instead.
+    let turn = (angle-heading)*0.085*(speed/RUN).min(1.0);
+    let lateral = (across*2.2 + turn).max(-1.0).min(1.0);
+    let push = if speed > old { (speed-old)/0.40 } else { (speed-old)/0.48 };
+    let bank = follow(real(state, BANK), lateral);
+    let demand = push;
+    let drive = follow(real(state, DRIVE), demand);
+    set(state, BANK, bank * (speed/WALK + 0.45).min(1.0));
+    set(state, DRIVE, if speed < 0.01 && old < 0.01 { drive * 0.77 } else { drive });
+}

@@ -1,0 +1,52 @@
+//! Maintain separate stance, lateral weight and longitudinal force in the
+//! four available pose samples. No foot phase discontinuity at a gait change.
+#![dialect(Rust)]
+use crate::ease;
+use models::{RUNNER, RUNNER_IDLE, RUNNER_WALK, RUNNER_RUN};
+use models::{RUNNER_WALKLEFT, RUNNER_WALKRIGHT, RUNNER_WALKDRIVE, RUNNER_WALKBRAKE};
+use models::{RUNNER_RUNLEFT, RUNNER_RUNRIGHT, RUNNER_RUNDRIVE, RUNNER_RUNBRAKE};
+use omni_play::person;
+
+// Give the inward impulse priority. Acceleration and steering previously
+// subtracted, which could suppress both exactly when the body should load.
+#[total]
+pub fn loads(bank: f64, drive: f64) -> (f64,f64)
+    ensures { 0.0 ≤ result.0 × result.0 ≤ 1.0 × 0.0 ≤ result.1 × result.1 ≤ 1.0 }
+{
+    let side = ease(bank.abs()*1.19);
+    let push = (1.0-side)*ease(drive.abs()*1.04);
+    (side,push)
+}
+
+pub fn draw(v: &[u64], p: &mut [u64], x:f64, root:f64, z:f64, yaw:f64,
+            walk:f64, run:f64, phase:f64, elapsed:f64, bank:f64, drive:f64)
+    ensures { length p.new ≡ length p.old }
+{
+    let (sw,sr) = if bank > 0.0 { (RUNNER_WALKLEFT,RUNNER_RUNLEFT) }
+        else { (RUNNER_WALKRIGHT,RUNNER_RUNRIGHT) };
+    let (aw,ar) = if drive > 0.0 { (RUNNER_WALKDRIVE,RUNNER_RUNDRIVE) }
+        else { (RUNNER_WALKBRAKE,RUNNER_RUNBRAKE) };
+    let actor = person(v,p,RUNNER,x,root,z).turned(yaw);
+    let (side,push) = loads(bank,drive);
+    let neutral = (1.0-side-push).max(0.0);
+    if walk < 1.0 {
+        let a = 1.0-walk;
+        let b = a + walk*neutral;
+        let c = b + walk*push;
+        actor.clip(RUNNER_IDLE,elapsed/180.0)
+            .blend(RUNNER_WALK,phase,walk*neutral/b.max(0.00001))
+            .blend(aw,phase,walk*push/c.max(0.00001))
+            .blend(sw,phase,walk*side);
+    } else {
+        // Partition a unit interval by two load boundaries and the gait
+        // boundary. Sorting three cuts yields four nonnegative samples.
+        let gait = 1.0-run;
+        let a = neutral.min(gait);
+        let b = neutral.max(gait.min(1.0-side));
+        let c = gait.max(1.0-side);
+        actor.clip(RUNNER_WALK,phase)
+            .blend(if gait < neutral { RUNNER_RUN } else { aw },phase,(b-a)/b.max(0.00001))
+            .blend(if gait < 1.0-side { ar } else { sw },phase,(c-b)/c.max(0.00001))
+            .blend(sr,phase,1.0-c);
+    }
+}

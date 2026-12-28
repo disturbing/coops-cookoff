@@ -1,0 +1,5 @@
+{
+  "about": "Everything in violet and ice blue, with a magenta edge on whatever turns away",
+  "rim": {"strength": 160, "colours": ["#ff3f8f"]},
+  "camera": {"glow": 22, "vignette": 24, "darks": 90, "darks colour": "#1a0b3d", "lights": 90, "lights colour": "#9fe8ff"}
+}

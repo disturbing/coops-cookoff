@@ -1,0 +1,151 @@
+//! Ripples, spray and entrained air share three meshes. Emitters are fixed to
+//! swim phase. They have no mutable renderer state and replay at any tick.
+#![dialect(Rust)]
+use models::{BUBBLES, FOAM, SPRAY};
+use omni_play::{direction, model};
+use crate::shore;
+
+// Only the first 36 ticks of immersion have the impact crown.
+#[total]
+fn impact(left: u64) -> bool
+    ensures { result ≡ true ↔ ((0 < left) × (left ≤ 36)) }
+{
+    left > 0 && left <= 36
+}
+
+// Step contacts follow the foot clock used by the dry running animation.
+// Fade across the last eight centimetres of shallows as each shoe emerges.
+pub fn wade(v: &mut [u64], p: &mut [u64], x: f64, y: f64, z: f64, yaw: f64,
+            speed: f64, tick: u64, phase: f64, depth: f64)
+    ensures { length p.new ≡ length p.old }
+{
+    let [c,s] = direction(yaw);
+    let power = (speed / 3.6).min(1.0) * (depth / 0.08).min(1.0);
+    let cycle = phase - phase.floor();
+    let t = 2.0*cycle - (2.0*cycle).floor();
+    let side = if cycle < 0.5 { -0.12 } else { 0.12 };
+    let ahead = (0.28 - t) * (0.67 + 0.53*power);
+    let ax = x + c*side + s*ahead;
+    let az = z - s*side + c*ahead;
+    let level = shore::wave(ax,az,tick);
+    let size = power*4.0*t*(1.0-t);
+    if size > 0.02 {
+        model(v,p,SPRAY,ax,level-0.13+0.17*size,az,yaw+side*90.0,0.41*size);
+        model(v,p,FOAM,ax,level+0.012-0.16*t*t*t,az,yaw+180.0,power*(0.24+0.63*t));
+    }
+    model(v,p,FOAM,x,y+0.014,z,yaw,(0.31+0.24*power)*(depth / 0.08).min(1.0));
+}
+
+pub fn draw(v: &mut [u64], p: &mut [u64], x: f64, y: f64, z: f64,
+            yaw: f64, speed: f64, tick: u64, hit: u64, under: bool, phase: f64)
+    ensures { length p.new ≡ length p.old }
+{
+    let [c, s] = direction(yaw);
+    let drive = (speed / 3.2).min(1.0);
+    let surge = (speed / 10.0).min(1.0);
+    // A packet of bubbles rises, expands and breaks up. Stagger emission
+    // so that the newest packet leaves the hood as the oldest dissipates.
+    if under {
+        let mut i = 0;
+        while i < 4 {
+            let t = ((tick % 84 + 21*i) % 84) as f64 / 84.0;
+            let [drift, curl] = direction(137.0*i as f64 + 135.0*t);
+            let side = 0.15*drift + 0.19*curl*t;
+            let back = speed.min(10.0)*t*0.32 - 0.48;
+            let rise = y + 0.26 + t * (0.63 + 0.56*t);
+            let size = (0.43 + 0.28*drive) * (4.0*t*(1.0-t)) * ((-rise - 0.08)*3.0).max(0.0).min(1.0);
+            if size > 0.025 {
+                model(v, p, BUBBLES, x+c*side-s*back, rise, z-s*side-c*back, yaw+70.0*curl, size);
+            }
+            i += 1;
+        }
+        if impact(hit) {
+            let t = hit as f64 / 36.0;
+            model(v, p, BUBBLES, x, y+0.22, z, yaw-83.0*t, t*2.0);
+        }
+        return;
+    }
+
+    if impact(hit) {
+        let t = (36-hit) as f64 / 36.0;
+        let back = speed*0.6*t;
+        let ax = x - s*back;
+        let az = z - c*back;
+        let level = shore::wave(ax, az, tick);
+        // The crest is driven up first. Its finer outer ring continues
+        // expanding as the drops fall back through the surface.
+        let rise = t * (1.0-t);
+        model(v, p, SPRAY, ax, level - 0.14 + 1.60*rise - 1.33*t*t, az, yaw, 0.65 + 1.2*t);
+        let base = level + 0.022 - 0.45*t*t*t*t;
+        model(v, p, FOAM, ax, base, az, yaw, 0.94 + 2.6*t);
+        model(v, p, FOAM, ax, base, az, yaw+180.0, 0.84 + 2.65*t);
+    }
+
+    // A pair of bow waves hugs the shoulders. Each edge rises in turn
+    // as the near shoulder clears the water during recovery.
+    let [breathe, sway] = direction((tick % 144) as f64 * 2.5);
+    let cycle = phase - phase.floor();
+    let [roll, reach] = direction(cycle*360.0);
+    if drive < 0.05 {
+        model(v,p,FOAM,x,y+0.012+0.008*breathe,z,yaw+9.0*sway,0.73+0.06*sway);
+        model(v,p,FOAM,x,y+0.009-0.011*breathe,z,yaw+180.0-8.0*sway,0.77-0.05*sway);
+        return;
+    }
+    let mut flank = 0;
+    while flank < 2 {
+        let sign = if flank == 0 { -1.0 } else { 1.0 };
+        let side = sign*0.13;
+        let bow = 0.27 + sign*0.065*reach;
+        let tx = x + s*bow + c*side;
+        let tz = z + c*bow - s*side;
+        let h = shore::wave(tx,tz,tick) + 0.014 + sign*0.012*roll;
+        model(v,p,FOAM,tx,h,tz,yaw+sign*72.0,0.59+0.21*drive+sign*0.08*reach);
+        flank += 1;
+    }
+
+    // Count seconds from fingertip entry using the stroke clock in passage.
+    // Let spray separate from the hand while the ripple stays in the water.
+    let t = 2.0*cycle - (2.0*cycle).floor();
+    let side = if cycle < 0.5 { -0.34 } else { 0.34 };
+    let age = t / (1.12 + 0.106*speed);
+    let forward = 0.97 - speed*age;
+    let ax = x + c*side + s*forward;
+    let az = z - s*side + c*forward;
+    if age < 0.34 {
+        let level = shore::wave(ax,az,tick);
+        let pressure = drive * (age*27.0).min(1.0);
+        if pressure > 0.02 {
+            model(v,p,SPRAY,ax,level-0.055+1.37*age-6.7*age*age,az,
+                  yaw+side*130.0,pressure*(0.23+0.70*age));
+            model(v,p,FOAM,ax,level+0.017-2.6*age*age*age,az,
+                  yaw+side*215.0,pressure*(0.3+1.64*age));
+        }
+    }
+
+    // Each downbeat throws a short fan into the central churn.
+    let [kick, foot] = direction(cycle*1080.0);
+    let kx = x - 0.86*s + 0.10*c*kick;
+    let kz = z - 0.86*c - 0.10*s*kick;
+    let level = shore::wave(kx,kz,tick);
+    model(v,p,SPRAY,kx,level-0.15+0.15*kick*kick,kz,yaw+32.0*foot,drive*(0.24+0.14*surge));
+    model(v,p,FOAM,kx,level+0.016,kz,yaw+180.0+31.0*kick,drive*(0.61+0.09*foot));
+
+    // Two rows of foam packets move outwards and fall behind at swim speed.
+    // Adjacent patches overlap, with the sides half a packet out of phase.
+    // Sample the local swell under each, sinking the old edge before wrap.
+    let mut i = 0;
+    while i < 8 {
+        let age = ((tick % 24 + 3*i) % 24) as f64 / 24.0;
+        let sign = if i % 2 == 0 { -1.0 } else { 1.0 };
+        let spread = sign*(0.11 + 0.39*age);
+        let back = 0.16 + (0.4*speed).max(1.9)*age;
+        let tx = x - s*back + c*spread;
+        let tz = z - c*back - s*spread;
+        let h = shore::wave(tx,tz,tick) + 0.013 - 0.22*age*age*age*age;
+        let size = drive*(0.65 + 0.08*age + 0.23*surge)*(age*11.0).min(1.0);
+        if size > 0.025 {
+            model(v,p,FOAM,tx,h,tz,yaw+sign*(102.0+13.0*age+6.0*foot),size);
+        }
+        i += 1;
+    }
+}

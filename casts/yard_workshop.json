@@ -1,0 +1,14 @@
+{
+  "about": "The yard as a test hall: a mannequin runs over planks, between plaster and brick. The orange edges stay, since they say where hands can hold",
+  "roles": {
+    "runner": {"model": "mannequin"},
+    "floor": {"material": "default:realistic/planks"},
+    "front_wall": {"material": "workshop/clean_plaster"},
+    "panel": {"material": "default:realistic/brick"},
+    "rail": {"material": "workshop/clean_plaster"},
+    "box": {"material": "default:realistic/timber"},
+    "tread": {"material": "default:realistic/slate"},
+    "riser": {"material": "default:realistic/slate"},
+    "pier_tile": {"material": "default:realistic/planks"}
+  }
+}

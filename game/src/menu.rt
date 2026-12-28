@@ -1,0 +1,2 @@
+//! `omnigei order use` writes this file from the look of a menu. Without a menu it does nothing.
+pub fn look(_view: &mut [u64], _packet: &mut [u64]) {}
