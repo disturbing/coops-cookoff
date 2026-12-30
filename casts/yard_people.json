@@ -1,7 +1,7 @@
 {
-  "about": "The test hall with a person in it. The mannequin has the same joints, so either can run",
+  "about": "The test hall with a person in it. Tomas and the mannequin have the same joints, so each of them can run",
   "like": "yard_workshop",
   "roles": {
-    "runner": {"model": "mara", "choices": ["mannequin"]}
+    "runner": {"model": "mara", "choices": ["tomas", "mannequin"]}
   }
 }

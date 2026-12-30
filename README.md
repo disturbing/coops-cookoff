@@ -1,6 +1,6 @@
 # Coop's cook-off
 
-Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has menus that change a whole game with one command, and menus that mix a world from several packs. They use the materials here and the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in the materials. The two people in the menus People and Night Ferry are made from open data: head shapes that were computed from scans, and skin colours from photographs, see [SOURCES.md](SOURCES.md).
+Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has menus that change a whole game with one command, and menus that mix a world from several packs. They use the materials here and the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in the materials. The three people in the menus People and Night Ferry are made from open data: head shapes that were computed from scans, and skin colours from photographs, see [SOURCES.md](SOURCES.md).
 
 **The engine isn't public yet. So you can read these recipes now, but you can't run them yet.** The commands below are those of the engine.
 
@@ -14,14 +14,14 @@ The game in [game/](game/) is a practice yard: run, jump, climb, and swim to the
 | --- | --- | --- | --- |
 | The game's own | A courier in orange | Grey panels with a grid | A clear morning |
 | [Workshop](menus/yard_workshop.json) | A mannequin | Planks, clean plaster, brick and slate, all realistic | The same |
-| [People](menus/yard_people.json) | A woman in everyday clothes | The same as the workshop | The same |
+| [People](menus/yard_people.json) | Mara in everyday clothes, or Tomas | The same as the workshop | The same |
 | [Neon](menus/yard_neon.json) | The courier in magenta | Hull panels, plated rock, glowing cracks, wet asphalt | Violet and ice blue, with a magenta edge |
 | [Night Ferry](menus/night_ferry.json) | Ixa, a courier of the dark elves | Hull panels, plated rock, glowing cracks, wet asphalt | Dusk: pink light, ink blue shade and a thin cyan edge |
 | [Picture book](menus/yard_picture_book.json) | The courier in moss green | A flower meadow, painted brick and planks | Warm and soft |
 
-![A woman in a green jumper, jeans and yellow boots in the workshop, once from the front and once running between two boxes, from behind](pictures/readme/person.jpg)
+![Mara in a green jumper, jeans and yellow boots and Tomas in a brown jacket and jeans, both from the front in the workshop, and Mara running between two boxes, from behind](pictures/readme/person.jpg)
 
-The engine's tools made her from numbers for a head, a body and clothes, and baked her into an ordinary model on the joints of the game's own runner. So she runs, climbs and swims with the same clips. Hold Q or E to look at her from the front.
+The engine's tools made Mara and Tomas from numbers for a head, a body and clothes, and baked each into an ordinary model on the joints of the game's own runner. So they run, climb and swim with the same clips. Hold Q or E to look at them from the front. `omnigei order use tomas` lets him run: that is a [menu of the yard's own](game/menu/menus/tomas.json), which is like People and gives [one role](game/menu/casts/tomas.json) to somebody else.
 
 ![Ixa with violet skin, white and magenta hair and a white jacket in the yard at dusk, once from the front and once running between two boxes, from behind](pictures/readme/ferry.jpg)
 
