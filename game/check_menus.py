@@ -10,7 +10,7 @@ import sys
 import replay
 
 GAME = Path(__file__).resolve().parent
-MENUS = ("cookoff:yard_workshop", "cookoff:yard_neon", "cookoff:yard_picture_book")
+MENUS = ("cookoff:yard_workshop", "cookoff:yard_people", "cookoff:yard_neon", "cookoff:yard_picture_book")
 
 
 def played(omnigei, seed):

@@ -1,10 +1,10 @@
 # Coop's cook-off
 
-Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has menus that change a whole game with one command, and menus that mix a world from several packs. They use the materials here and the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in here.
+Experiments for the game engine Omnigei, written as recipes: small text files with numbers, colours and names. This pack has menus that change a whole game with one command, and menus that mix a world from several packs. They use the materials here and the [default recipes](https://github.com/disturbing/omnigei-default-recipes). No photograph and no scan is in the materials. The person in the menu People is made from open data: head shapes that were computed from scans, and skin colours from photographs, see [SOURCES.md](SOURCES.md).
 
 **The engine isn't public yet. So you can read these recipes now, but you can't run them yet.** The commands below are those of the engine.
 
-## One game, three menus
+## One game, four menus
 
 ![The same yard four times: as it is with a courier in orange, as a test hall with a white mannequin on planks, in violet with hull panels and neon, and in a flower meadow with a courier in green](pictures/readme/yard.jpg)
 
@@ -14,8 +14,13 @@ The game in [game/](game/) is a practice yard: run, jump, climb, and swim to the
 | --- | --- | --- | --- |
 | The game's own | A courier in orange | Grey panels with a grid | A clear morning |
 | [Workshop](menus/yard_workshop.json) | A mannequin | Planks, clean plaster, brick and slate, all realistic | The same |
+| [People](menus/yard_people.json) | A woman in everyday clothes | The same as the workshop | The same |
 | [Neon](menus/yard_neon.json) | The courier in magenta | Hull panels, plated rock, glowing cracks, wet asphalt | Violet and ice blue, with a magenta edge |
 | [Picture book](menus/yard_picture_book.json) | The courier in moss green | A flower meadow, painted brick and planks | Warm and soft |
+
+![A woman in a green jumper, jeans and yellow boots in the workshop, once from the front and once running between two boxes, from behind](pictures/readme/person.jpg)
+
+The engine's tools made her from numbers for a head, a body and clothes, and baked her into an ordinary model on the joints of the game's own runner. So she runs, climbs and swims with the same clips. Hold Q or E to look at her from the front.
 
 ```sh
 cd game
@@ -88,7 +93,7 @@ A menu of yours can be like one of these too, and swap only one thing:
 
 ## What is still missing
 
-- **No realistic person yet.** Recipes for people are checked, but they can't be put into a game yet.
+- **People are baked by hand.** A menu can take a person as a finished model, as here. It can't bake one from its recipe yet, and strands of hair and pores of skin are only in the engine's study so far.
 - **The sky and the island** look the same in every menu, since they are part of the game's own picture.
 - **The game is silent.** The sounds of the original aren't in here, see [SOURCES.md](SOURCES.md).
 
