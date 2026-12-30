@@ -1,0 +1,133 @@
+{
+ "about": "A high tail with a ring, a fringe swept to one side and a lock before each ear",
+ "make": [
+  {
+   "make": "cap",
+   "to": [
+    180,
+    66
+   ],
+   "ridges": 12,
+   "thick": 15,
+   "line": "natural"
+  },
+  {
+   "make": "tail",
+   "path": [
+    [
+     "skull",
+     172,
+     64,
+     -0.5
+    ],
+    [
+     2,
+     21,
+     -9
+    ],
+    [
+     5,
+     21,
+     -17
+    ],
+    [
+     10,
+     20,
+     -28
+    ],
+    [
+     17,
+     17,
+     -41
+    ],
+    [
+     24,
+     12.5,
+     -52
+    ],
+    [
+     30,
+     10,
+     -62
+    ],
+    [
+     34,
+     11,
+     -70
+    ]
+   ],
+   "wide": 11.5,
+   "twist": 30,
+   "tips": 0.5,
+   "loose": 1,
+   "ring": {
+    "at": 1.0,
+    "turns": 2,
+    "wide": 1.8,
+    "thick": 0.9
+   },
+   "locks": 4,
+   "wave": 2.5,
+   "spread": 8,
+   "face": [
+    0,
+    1,
+    0.15
+   ]
+  },
+  {
+   "make": "fringe",
+   "from": 46,
+   "to": -42,
+   "ends": [
+    -26,
+    6
+   ],
+   "many": 5,
+   "wide": 5.8,
+   "thick": 1.6,
+   "sweep": 18,
+   "point": 1.0,
+   "uneven": 0.8
+  },
+  {
+   "make": "lock",
+   "path": [
+    [
+     "skull",
+     60,
+     38,
+     0.8
+    ],
+    [
+     "skull",
+     66,
+     16,
+     1.7
+    ],
+    [
+     "skull",
+     68,
+     -8,
+     2.0
+    ],
+    [
+     "skull",
+     64,
+     -38,
+     2.2
+    ],
+    [
+     6.8,
+     -2.5,
+     5.0
+    ]
+   ],
+   "wide": 4.2,
+   "thick": 1.7,
+   "point": 0.8,
+   "mirror": true,
+   "tips": 0.5
+  }
+ ]
+}

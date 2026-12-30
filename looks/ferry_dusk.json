@@ -1,0 +1,7 @@
+{
+  "about": "Night Ferry an hour before the night: pink light, ink blue shade and a thin cyan edge. For games, which can't show the lamps of arcade yet. Without them no face is seen at night",
+  "like": "arcade",
+  "scene": {"time": "day"},
+  "rim": {"strength": 200, "colours": ["#3fe3e6"]},
+  "camera": {"glow": 10, "vignette": 35, "darks": 70, "darks_colour": "#080a38", "lights": 70, "lights_colour": "#ffc8e8"}
+}

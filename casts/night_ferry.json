@@ -1,0 +1,13 @@
+{
+  "about": "Night Ferry: who plays which role",
+  "roles": {
+    "runner": {"model": "ixa"},
+    "floor": {"material": "scifi/neon_asphalt"},
+    "front_wall": {"material": "scifi/hull_panels"},
+    "panel": {"material": "scifi/hull_panels"},
+    "rail": {"material": "scifi/hull_panels"},
+    "box": {"material": "scifi/plated_rock"},
+    "riser": {"material": "scifi/glowing_cracks"},
+    "pier_tile": {"material": "scifi/neon_asphalt"}
+  }
+}

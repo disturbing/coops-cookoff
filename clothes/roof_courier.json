@@ -1,0 +1,479 @@
+{
+ "about": "A courier of the roofs: cropped jacket with a high collar, slim trousers, soft knee boots, a tube on the back",
+ "hands": [
+  "grip",
+  "relaxed"
+ ],
+ "wear": [
+  {
+   "name": "top",
+   "make": "shell",
+   "on": "trunk",
+   "from": "hips",
+   "to": "neck 6",
+   "sleeves": null,
+   "slot": "dark 1.3",
+   "gap": 4,
+   "thick": 3,
+   "tucked": "waist 1",
+   "seams": [
+    {
+     "on": "trunk",
+     "around": 0
+    },
+    {
+     "on": "trunk",
+     "around": 42
+    },
+    {
+     "on": "trunk",
+     "around": 318
+    }
+   ],
+   "stiff": 20,
+   "hang": 5,
+   "neck lean": 0.1
+  },
+  {
+   "name": "trousers",
+   "make": "shell",
+   "on": "legs",
+   "to": "waist 1",
+   "from": "mid shin 6",
+   "slot": "dark 1.2",
+   "gap": 5,
+   "thick": 3,
+   "folds": [
+    "knee"
+   ],
+   "puff": 12,
+   "bands": [
+    {
+     "on": "leg right",
+     "around": 42,
+     "wide": 34,
+     "from to": [
+      "hip 6",
+      "knee -10"
+     ],
+     "slot": "main"
+    },
+    {
+     "on": "leg right",
+     "around": 66,
+     "wide": 9,
+     "from to": [
+      "hip 6",
+      "knee -10"
+     ],
+     "slot": "accent"
+    }
+   ],
+   "patches": [
+    {
+     "on": "leg",
+     "at": [
+      "knee -1",
+      0
+     ],
+     "size": [
+      11.5,
+      15
+     ],
+     "high": 7,
+     "slot": "dark 2",
+     "cut": 0.6,
+     "sewn": 7,
+     "ribs": 2,
+     "stuff": "leather"
+    },
+    {
+     "on": "leg left",
+     "at": [
+      "mid thigh 0",
+      72
+     ],
+     "size": [
+      11,
+      14
+     ],
+     "high": 6,
+     "slot": "dark 1.6",
+     "sewn": 6
+    },
+    {
+     "on": "leg left",
+     "at": [
+      "mid thigh -5",
+      72
+     ],
+     "size": [
+      12,
+      5
+     ],
+     "high": 5,
+     "slot": "dark 2",
+     "cut": 0.5
+    }
+   ],
+   "tucked": "knee 8",
+   "stiff": 0,
+   "wide": {
+    "hip": 4,
+    "mid thigh": 6,
+    "knee": 3
+   },
+   "seams": [
+    {
+     "on": "leg",
+     "along": "mid thigh -3",
+     "deep": 2.5
+    }
+   ],
+   "parts": [
+    {
+     "on": "leg",
+     "beyond": "hip 3",
+     "before": "knee -7",
+     "around": [
+      24,
+      150
+     ],
+     "narrow": 0.35,
+     "tilt": 9,
+     "slot": "dark 2.6"
+    },
+    {
+     "on": "leg",
+     "beyond": "mid thigh -9",
+     "before": "knee 9",
+     "around": [
+      150,
+      268
+     ],
+     "narrow": -0.2,
+     "lean": -6,
+     "slot": "dark 1.9",
+     "stuff": "leather"
+    }
+   ]
+  },
+  {
+   "name": "boots",
+   "make": "boots",
+   "from": "knee 7",
+   "slot": "dark 1.3",
+   "slouch": 11,
+   "folds": 2,
+   "sole": {
+    "slot": "main",
+    "thick": 42,
+    "out": 9,
+    "toe up": 18,
+    "heel up": 8
+   },
+   "trim": [
+    {
+     "wide": 26,
+     "slot": "main",
+     "high": 3
+    }
+   ],
+   "straps": [
+    {
+     "at": 8,
+     "lean": 2,
+     "wide": 26,
+     "slot": "dark 2",
+     "buckle": "main"
+    }
+   ],
+   "patches": [
+    {
+     "on": "leg",
+     "at": [
+      "mid shin -3",
+      0
+     ],
+     "size": [
+      8.5,
+      14
+     ],
+     "high": 4,
+     "slot": "dark 2",
+     "cut": 0.5,
+     "sewn": 5
+    }
+   ],
+   "seams": [
+    {
+     "on": "leg",
+     "around": 180,
+     "beyond": "knee 10.4",
+     "before": "ankle -9"
+    }
+   ],
+   "wide": 4,
+   "funnel": 9,
+   "ankle": 4
+  },
+  {
+   "name": "gloves",
+   "make": "shell",
+   "on": "hands",
+   "from": "wrist -6",
+   "fingers": "all",
+   "slot": "dark 1.3",
+   "stuff": "leather",
+   "gap": 2.5,
+   "thick": 3,
+   "trim": [
+    {
+     "at": [
+      "cuffs"
+     ],
+     "wide": 16,
+     "slot": "accent",
+     "high": 2.5
+    }
+   ]
+  },
+  {
+   "name": "jacket",
+   "make": "shell",
+   "on": "trunk",
+   "from": "ribs -5",
+   "to": "neck -0.5",
+   "sleeves": "wrist -2",
+   "open": [
+    2.5,
+    3.5
+   ],
+   "slot": "main",
+   "gap": 9,
+   "thick": 7,
+   "folds": [
+    "elbow",
+    "sleeve",
+    "armpit"
+   ],
+   "puff": 15,
+   "parts": [
+    {
+     "on": "arm left",
+     "beyond": "shoulder 1.5",
+     "slot": "dark"
+    }
+   ],
+   "seams": [
+    {
+     "on": "trunk",
+     "along": "chest 2",
+     "dip": 4
+    }
+   ],
+   "trim": [
+    {
+     "at": [
+      "cuffs"
+     ],
+     "wide": 24,
+     "slot": "accent",
+     "high": 3
+    },
+    {
+     "at": [
+      "bottom"
+     ],
+     "wide": 24,
+     "slot": "main 0.8",
+     "high": 3
+    },
+    {
+     "at": [
+      "front"
+     ],
+     "wide": 12,
+     "slot": "accent",
+     "high": 2
+    }
+   ],
+   "patches": [
+    {
+     "on": "arm right",
+     "at": [
+      "mid upper arm 0",
+      70
+     ],
+     "size": [
+      7,
+      8
+     ],
+     "high": 3,
+     "slot": "accent",
+     "sewn": 5
+    }
+   ],
+   "stiff": 55,
+   "hang": 60,
+   "bloom": {
+    "bottom": [
+     13,
+     11
+    ],
+    "cuffs": [
+     9,
+     9
+    ]
+   }
+  },
+  {
+   "name": "collar",
+   "make": "collar",
+   "on": "jacket",
+   "high": [
+    4.5,
+    8
+   ],
+   "open": 70,
+   "flare": 10,
+   "thick": 7,
+   "slot": "main",
+   "trim": [
+    {
+     "wide": 18,
+     "slot": "accent"
+    }
+   ],
+   "inside": 2
+  },
+  {
+   "name": "shoulder guard",
+   "make": "plate",
+   "on": "arm left",
+   "at": [
+    "shoulder 3",
+    78
+   ],
+   "size": [
+    14.5,
+    10
+   ],
+   "many": 2,
+   "step": 6.5,
+   "smaller": 0.14,
+   "off": 20,
+   "thick": 6,
+   "bevel": 3,
+   "dome": 7,
+   "point": 0.2,
+   "slot": "main",
+   "trim": {
+    "wide": 7,
+    "slot": "accent"
+   }
+  },
+  {
+   "name": "forearm guard",
+   "make": "plate",
+   "on": "arm right",
+   "at": [
+    "mid forearm 1",
+    105
+   ],
+   "size": [
+    13,
+    15
+   ],
+   "off": 9,
+   "thick": 6,
+   "bevel": 3,
+   "dome": 5,
+   "point": 0.16,
+   "narrow": 0.2,
+   "slot": "dark 1.6",
+   "line": {
+    "wide": 9,
+    "slot": "accent"
+   },
+   "straps": [
+    -4,
+    4
+   ]
+  },
+  {
+   "name": "belt",
+   "make": "belt",
+   "at": "waist -4",
+   "wide": 54,
+   "tilt": 2,
+   "slot": "dark 1.6",
+   "thick": 8,
+   "buckles": [
+    {
+     "around": 0,
+     "slot": "main",
+     "stuff": "metal"
+    }
+   ]
+  },
+  {
+   "name": "strap",
+   "make": "strap",
+   "from": "right",
+   "to": "waist -7",
+   "wide": 46,
+   "slot": "dark 1.6",
+   "thick": 7,
+   "buckles": [
+    {
+     "around": 335,
+     "slot": "accent",
+     "stuff": "metal"
+    }
+   ]
+  },
+  {
+   "name": "pouch right",
+   "make": "pouch",
+   "on": "belt",
+   "around": 226,
+   "size": [
+    10.5,
+    12,
+    3.8
+   ],
+   "slot": "main"
+  },
+  {
+   "name": "pouch left",
+   "make": "pouch",
+   "on": "belt",
+   "around": 134,
+   "size": [
+    10.5,
+    12,
+    3.8
+   ],
+   "slot": "main"
+  },
+  {
+   "name": "tube",
+   "make": "tube",
+   "from": [
+    "shoulder 2",
+    215
+   ],
+   "to": [
+    "waist 8",
+    140
+   ],
+   "long": 55,
+   "wide": 9,
+   "slide": 5,
+   "slot": "main",
+   "ends": "accent",
+   "stuff": "painted"
+  }
+ ]
+}

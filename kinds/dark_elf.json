@@ -1,0 +1,157 @@
+{
+ "about": "Elves of the deep: slate skin, white hair, long back-swept ears and eyes like embers",
+ "sculpt": [
+  [
+   "scale",
+   "jaw",
+   [
+    0.86,
+    1.05,
+    0.95
+   ],
+   0.08
+  ],
+  [
+   "pull",
+   "chin",
+   [
+    [
+     0,
+     -0.005,
+     0.002
+    ],
+    [
+     0,
+     -0.009,
+     0.002
+    ]
+   ],
+   0.028,
+   {
+    "taper": 0.7
+   }
+  ],
+  [
+   "inflate",
+   "cheekbone",
+   0.006,
+   0.024
+  ],
+  [
+   "inflate",
+   "cheek",
+   -0.005,
+   0.03
+  ],
+  [
+   "turn",
+   "eye",
+   [
+    0,
+    0,
+    9
+   ],
+   0.016
+  ],
+  [
+   "scale",
+   "nose tip",
+   [
+    0.8,
+    1.0,
+    1.0
+   ],
+   0.028
+  ],
+  [
+   "scale",
+   "nose bridge",
+   [
+    0.75,
+    1,
+    1
+   ],
+   0.02
+  ],
+  [
+   "pull",
+   "ear point",
+   [
+    [
+     0.016,
+     0.01,
+     -0.004
+    ],
+    [
+     0.036,
+     0.018,
+     -0.014
+    ],
+    [
+     0.054,
+     0.022,
+     -0.03
+    ]
+   ],
+   0.024,
+   {
+    "taper": 0.4
+   }
+  ],
+  [
+   "scale",
+   "neck",
+   [
+    0.9,
+    1,
+    0.9
+   ],
+   0.06
+  ]
+ ],
+ "shapes": {
+  "dark elf": 100,
+  "gaunt cheeks": [
+   0,
+   35
+  ],
+  "pointed chin": [
+   0,
+   30
+  ]
+ },
+ "face": 70,
+ "height": [
+  1.0,
+  1.1
+ ],
+ "build": {
+  "neck length": 25,
+  "shoulder width": -10,
+  "leg length": 15,
+  "waist": -20
+ },
+ "skin": {
+  "colour": [
+   "#4a4658",
+   "#3d4452",
+   "#5a5060",
+   "#2f3038"
+  ],
+  "amount": 85,
+  "second": "#6a6478",
+  "pattern": "plain"
+ },
+ "eyes": {
+  "iris": "#c8405a",
+  "amount": 90,
+  "size": 12,
+  "glow": 12
+ },
+ "glow": "#ff5060",
+ "hair": {
+  "styles": "any",
+  "colour": "#e8e6f0",
+  "amount": 100
+ }
+}

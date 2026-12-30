@@ -1,0 +1,314 @@
+{
+ "about": "Stylized heroes at night: smooth painted skin, large clear eyes under flat dark brows, hair as a few big locks in two colours, clean blocks of colour, cyan and magenta light along the outline.",
+ "hair": {
+  "form": "sculpted",
+  "softness": 85
+ },
+ "brows": {
+  "form": "drawn",
+  "weight": 200,
+  "hairs": 0
+ },
+ "lashes": {
+  "form": "none"
+ },
+ "skin": {
+  "pores": 0,
+  "redness": 170,
+  "spots": 0,
+  "wrinkles": 0,
+  "evenness": 90
+ },
+ "blush": {
+  "strength": 25,
+  "colour": "#f0508c"
+ },
+ "light": {
+  "steps": 3,
+  "edge": 80,
+  "strength": 55,
+  "shade": "#6a5aa8",
+  "gradient": 25,
+  "band": 25
+ },
+ "rim": {
+  "strength": 45,
+  "colours": [
+   "#3fe3e6",
+   "#ff3f8f"
+  ],
+  "width": 22,
+  "glow": 85
+ },
+ "eyes": {
+  "size": 0,
+  "rim": 100,
+  "reflection": 200,
+  "line": 160
+ },
+ "shape": {
+  "character": 100,
+  "head": 60,
+  "jaw": -60,
+  "hands": 25
+ },
+ "cloth": {
+  "wear": 10,
+  "pattern": 20
+ },
+ "material": {
+  "skin": {
+   "shine": 35,
+   "roughness": 120,
+   "edge": 10,
+   "paint": 35
+  },
+  "hair": {
+   "shine": 70,
+   "roughness": 130,
+   "edge": 30
+  },
+  "cloth": {
+   "shine": 30
+  },
+  "leather": {
+   "shine": 80,
+   "roughness": 90
+  },
+  "rubber": {
+   "shine": 20
+  },
+  "metal": {
+   "shine": 130,
+   "roughness": 70,
+   "edge": 30,
+   "paint": 40
+  },
+  "painted": {
+   "shine": 120,
+   "roughness": 60,
+   "edge": 30,
+   "paint": 60
+  },
+  "glow": {
+   "paint": 0
+  }
+ },
+ "colour": {
+  "saturation": 122,
+  "contrast": 108,
+  "brightness": 100
+ },
+ "scene": {
+  "time": "night",
+  "set": "quay",
+  "sky": "#0c1630",
+  "horizon": "#16233d",
+  "lamps": [
+   {
+    "name": "quay lantern",
+    "place": [
+     1.2,
+     1.9,
+     2.4
+    ],
+    "size": 1.2,
+    "colour": "#ffcc98",
+    "strength": 150,
+    "shadow": "yes",
+    "air": 40
+   },
+   {
+    "name": "wheelhouse",
+    "place": [
+     -3.2,
+     1.9,
+     -3.0
+    ],
+    "aim": [
+     0,
+     1,
+     0
+    ],
+    "size": 2.6,
+    "tall": 1.3,
+    "colour": "#3fe3e6",
+    "strength": 45
+   },
+   {
+    "name": "tide sign",
+    "place": [
+     2.6,
+     2.8,
+     -2.2
+    ],
+    "aim": [
+     0,
+     1,
+     0
+    ],
+    "size": 0.5,
+    "tall": 1.6,
+    "colour": "#ff3f8f",
+    "strength": 45
+   },
+   {
+    "name": "outline left",
+    "place": [
+     -2.4,
+     2.2,
+     -2.6
+    ],
+    "size": 0.6,
+    "colour": "#58e8ff",
+    "strength": 80,
+    "edge": 100,
+    "air": 0
+   },
+   {
+    "name": "outline right",
+    "place": [
+     2.2,
+     2.6,
+     -2.2
+    ],
+    "size": 0.5,
+    "colour": "#ff5aa0",
+    "strength": 50,
+    "edge": 100,
+    "air": 0
+   },
+   {
+    "name": "front fill",
+    "place": [
+     -0.9,
+     2.1,
+     2.4
+    ],
+    "size": 2.0,
+    "colour": "#cfd6ff",
+    "strength": 90,
+    "air": 0
+   }
+  ],
+  "fog": 14,
+  "fog_colour": "#101c34",
+  "wet": 60,
+  "fill": 320
+ },
+ "camera": {
+  "glow": 24,
+  "reach": 55,
+  "threshold": 100,
+  "darks": 45,
+  "darks_colour": "#0e1a4a",
+  "lights": 20,
+  "saturation": 115,
+  "contrast": 116,
+  "vignette": 25,
+  "grain": 10,
+  "fringe": 8,
+  "blur": 22,
+  "depth": 70,
+  "exposure": -0.3,
+  "gain": 88
+ },
+ "direction": {
+  "idea": "Couriers of a neon port: each one a single bold shape in three colours of its own, lit by cyan and magenta out of a wet night.",
+  "feels": [
+   "bold",
+   "warm",
+   "electric"
+  ],
+  "never": [
+   "gritty",
+   "real",
+   "cute"
+  ],
+  "shapes": "Every hero is one word: blade, ball, wedge, kite, bell, fork, needle, hook. Big plain masses, one long line (a tail of hair, a staff, a coat) and one sharp corner. Heads a sixth larger than life, hands and feet a size up. Nothing smaller than a thumb.",
+  "palette": [
+   {
+    "role": "main",
+    "name": "bone",
+    "colour": "#efe9dc",
+    "share": 25,
+    "on": [
+     "cloth",
+     "hair",
+     "painted",
+     "rubber"
+    ]
+   },
+   {
+    "role": "dark",
+    "name": "ink",
+    "colour": "#1b1d2b",
+    "share": 45,
+    "on": [
+     "cloth",
+     "leather",
+     "rubber"
+    ]
+   },
+   {
+    "role": "accent",
+    "name": "magenta",
+    "colour": "#e8327a",
+    "share": 10,
+    "on": [
+     "cloth",
+     "hair",
+     "painted",
+     "metal",
+     "glow"
+    ]
+   },
+   {
+    "role": "glow",
+    "name": "ember",
+    "colour": "#ff8a30",
+    "share": 0,
+    "on": [
+     "glow"
+    ]
+   }
+  ],
+  "kept": [
+   {
+    "colour": "#ff2020",
+    "for": "damage and enemies"
+   }
+  ],
+  "skin": {
+   "dark": 18,
+   "light": 80
+  },
+  "clothes": {
+   "dark": 5,
+   "light": 95
+  },
+  "background": {
+   "dark": 2,
+   "light": 40
+  },
+  "faces": 12,
+  "apart": 25,
+  "materials": "Skin matt and smooth. Hair like satin, one broad highlight a lock. Cloth matt, leather half shiny, and only painted metal and buckles get a hard highlight. Clean: no dust and no patches, wear only as a light edge on plates. What glows is the accent, once on each hero.",
+  "light": "Night. A soft pale light from above and beside the camera keeps the face clear and white cloth in folds. A warm lamp on one side stands against cyan on the other. Cyan behind on one side and magenta on the other draw the outline. Shade turns blue violet, never grey. Wet ground mirrors the lights.",
+  "camera": "Low, between knee and hip, looking up. 35 mm for a whole figure, 85 mm for a face. Eyes sharp, the port behind soft, bloom on what glows, corners a little darker.",
+  "do": [
+   "Give each hero one silhouette word and test it as a black shape 100 pixels tall",
+   "Three colours a hero: a light one, ink or another dark one, and one accent on a tenth, which returns in the hair or a mark",
+   "Large clear eyes, flat dark brows, one graphic mark on the skin in the colour of the hero that stands off it",
+   "Put the lightest value and the strongest colour near the face",
+   "Keep shade coloured: blue violet on skin, never grey or black"
+  ],
+  "dont": [
+   "No pores, wrinkles, freckle noise or stubble",
+   "No dirt, rust, torn cloth or battle damage",
+   "No second accent on one hero, and no accent that two heroes share",
+   "No hair of fine strands: a few big locks with clean ends",
+   "No bare skin as costume: clothes are practical and cover"
+  ]
+ }
+}

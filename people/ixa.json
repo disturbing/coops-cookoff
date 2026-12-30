@@ -1,0 +1,69 @@
+{
+ "about": "A dark elf courier who carries what must not be seen across the roofs before the ferry leaves; quick, sharp-tongued, never late.",
+ "name": "Ixa Thornwake",
+ "sex": "woman",
+ "age": 20,
+ "height": 1.04,
+ "ancestry": [
+  0,
+  120,
+  136
+ ],
+ "traits": {
+  "fat": 0,
+  "muscle": 10
+ },
+ "face": {
+  "long face": -80,
+  "weight": 40
+ },
+ "build": {
+  "leg length": 40,
+  "waist": -40,
+  "shoulder width": -10,
+  "hip width": -10,
+  "head size": 15,
+  "hands and feet": 10,
+  "thigh girth": -10
+ },
+ "skin": {
+  "colour": "#8068ad",
+  "amount": 90,
+  "blood": 150,
+  "make-up": 60
+ },
+ "eyes": {
+  "iris": "#ff8a30",
+  "amount": 100,
+  "brows": 255
+ },
+ "glow": "#ff8a30",
+ "glow strength": 1,
+ "colours": {
+  "main": "#efe9dc",
+  "dark": "#1b1d2b",
+  "accent": "#e8327a"
+ },
+ "kind": "dark_elf_ixa",
+ "clothes": "roof_courier",
+ "hair": {
+  "style": "long_tail",
+  "colour": "#b4aed4",
+  "tips": "accent",
+  "amount": 100
+ },
+ "marks": [
+  {
+   "shape": "bars",
+   "at": "under left eye",
+   "colour": "main",
+   "count": 3
+  },
+  {
+   "shape": "line",
+   "at": "chin",
+   "colour": "main"
+  }
+ ],
+ "marks glow": 70
+}
