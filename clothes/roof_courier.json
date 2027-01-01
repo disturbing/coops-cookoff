@@ -133,18 +133,6 @@
    "parts": [
     {
      "on": "leg",
-     "beyond": "hip 3",
-     "before": "knee -7",
-     "around": [
-      24,
-      150
-     ],
-     "narrow": 0.35,
-     "tilt": 9,
-     "slot": "dark 2.6"
-    },
-    {
-     "on": "leg",
      "beyond": "mid thigh -9",
      "before": "knee 9",
      "around": [
@@ -468,9 +456,10 @@
     "waist 8",
     140
    ],
-   "long": 55,
+   "long": 52,
    "wide": 9,
-   "slide": 5,
+   "slide": 1,
+   "press": 14,
    "slot": "main",
    "ends": "accent",
    "stuff": "painted"
